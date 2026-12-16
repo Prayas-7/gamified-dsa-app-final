@@ -1,0 +1,30 @@
+OK   landing
+OK   signup
+OK   course map
+OK   locked level
+OK   arrays level
+OK   unlock linear-search
+OK   unlock binary-search
+OK   unlock bubble-sort
+OK   unlock selection-sort
+OK   unlock linked-lists
+OK   unlock stacks
+OK   hash tables level
+OK   trees unlock
+OK   graph level (different valid BFS order)
+OK   leaderboard
+OK   achievements
+CONSOLE Failed to load resource: net::ERR_CONNECTION_REFUSED
+CONSOLE Challenge fetch failed: TypeError: Failed to fetch
+    at u (http://localhost:3000/_next/static/chunks/0wuchvixux1c0.js:9:2588)
+    at http://localhost:3000/_next/static/chunks/0wuchvixux1c0.js:9:3709
+    at iv (http://localhost:3000/_next/static/chunks/07lhk_q6pmm3r.js:1:102969)
+    at up (http://localhost:3000/_next/static/chunks/07lhk_q6pmm3r.js:1:127008)
+    at ud (http://localhost:3000/_next/static/chunks/07lhk_q6pmm3r.js:1:126670)
+    at up (http://localhost:3000/_next/static/chunks/07lhk_q6pmm3r.js:1:126988)
+    at ud (http://localhost:3000/_next/static/chunks/07lhk_q6pmm3r.js:1:126670)
+    at up (http://localhost:3000/_next/static/chunks/07lhk_q6pmm3r.js:1:127053)
+    at ud (http://localhost:3000/_next/static/chunks/07lhk_q6pmm3r.js:1:126670)
+    at up (http://localhost:3000/_next/static/chunks/07lhk_q6pmm3r.js:1:127053)
+OK   practice without CMS
+OK   phone width
