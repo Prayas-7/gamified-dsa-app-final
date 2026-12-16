@@ -3,6 +3,7 @@
 import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { useLevelStore } from '../../store/levelStore';
+import { useSafeTimeout } from '../../lib/useSafeTimeout';
 import { PuzzleStage, Primitive } from '../../types/game';
 import { toast } from 'sonner';
 import { RotateCcw, Search } from 'lucide-react';
@@ -14,8 +15,9 @@ interface SearchNode {
   isScanned: boolean;
 }
 
-export default function LinearSearchPuzzle({ data }: { data: PuzzleStage }) {
+export default function LinearSearchPuzzle({ data, onComplete }: { data: PuzzleStage; onComplete?: () => void }) {
   const { nextStage } = useLevelStore();
+  const later = useSafeTimeout();
   
   const initialNodes: SearchNode[] = useMemo(() => {
     return (data.initialState || []).map((item, i) => {
@@ -48,7 +50,7 @@ export default function LinearSearchPuzzle({ data }: { data: PuzzleStage }) {
     if (isMatch) {
       setIsSolved(true);
       toast.success('Target Found!', { icon: '🎯' });
-      setTimeout(nextStage, 1500);
+      later(onComplete || nextStage, 1500);
     } else {
       setCurrentIndex(prev => prev + 1);
     }

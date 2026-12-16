@@ -27,6 +27,8 @@ export default function SelectionSortPuzzle({
   }, [onComplete, nextStage]);
 
   const [items, setItems] = useState<number[]>(data.initialState as number[]);
+  // Stable id per bar so swaps animate instead of unmount/remount
+  const [ids, setIds] = useState<number[]>(() => (data.initialState as number[]).map((_, i) => i));
   const [sortedIndex, setSortedIndex] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   
@@ -34,11 +36,11 @@ export default function SelectionSortPuzzle({
   const isSorted = items.every((val, i) => i === 0 || items[i - 1] <= val);
 
   useEffect(() => {
-    if (isSorted) {
-      toast.success('Selection Sort Complete!', { icon: '🏆' });
-      // Use our unified handler
-      setTimeout(handleFinish, 2000);
-    }
+    if (!isSorted) return;
+    toast.success('Selection Sort Complete!', { icon: '🏆' });
+    // Use our unified handler
+    const id = window.setTimeout(handleFinish, 2000);
+    return () => window.clearTimeout(id);
   }, [isSorted, handleFinish]);
 
   const handleSelect = (index: number) => {
@@ -70,6 +72,7 @@ export default function SelectionSortPuzzle({
         const newItems = [...items];
         [newItems[i], newItems[j]] = [newItems[j], newItems[i]];
         setItems(newItems);
+        setIds(prev => { const n = [...prev]; [n[i], n[j]] = [n[j], n[i]]; return n; });
         setSortedIndex(prev => prev + 1);
         toast.success('Correct Swap!');
       }
@@ -78,22 +81,25 @@ export default function SelectionSortPuzzle({
   };
 
   return (
-    <div className="flex flex-col items-center w-full max-w-4xl mx-auto p-4 md:p-8 text-white">
+    <div className="flex flex-col items-center w-full max-w-4xl mx-auto p-4 md:p-8 text-foreground">
       <div className="text-center mb-8">
         <h2 className="text-2xl md:text-4xl font-extrabold mb-2">Selection Sort</h2>
         <p className="text-muted-foreground text-sm font-bold uppercase tracking-widest">
           Find the minimum in the unsorted part and swap to index {sortedIndex}
         </p>
+        <p className="text-muted-foreground text-xs mt-1">
+          Already in place? Click that bar twice.
+        </p>
       </div>
 
-      <div className="flex items-end justify-center gap-2 md:gap-4 h-48 md:h-64 w-full border-b border-white/10 pb-4 mb-10 overflow-hidden">
+      <div className="flex items-end justify-center gap-2 md:gap-4 h-48 md:h-64 w-full border-b border-border pb-4 mb-10 overflow-hidden">
         {items.map((value, i) => {
           const heightPercent = (value / maxValue) * 100;
           const isSortedPart = i < sortedIndex;
           const isTarget = i === sortedIndex;
 
           return (
-            <div key={`${i}-${value}`} className="flex-[1_1_0] flex flex-col items-center h-full justify-end relative">
+            <div key={ids[i]} className="flex-[1_1_0] flex flex-col items-center h-full justify-end relative">
               {isTarget && !isSorted && (
                 <motion.div layoutId="target-ptr" className="absolute -top-8 text-indigo-400">
                   <Target size={18} className="animate-pulse" />
@@ -105,9 +111,9 @@ export default function SelectionSortPuzzle({
                 onClick={() => handleSelect(i)}
                 animate={{
                   height: `${heightPercent}%`,
-                  backgroundColor: isSortedPart ? '#059669' : selectedIndex === i ? '#6366f1' : isTarget ? '#312e81' : '#1e293b',
+                  backgroundColor: isSortedPart ? '#059669' : selectedIndex === i ? '#6366f1' : isTarget ? '#818cf8' : '#94a3b8',
                 }}
-                className={`w-full max-w-12.5 rounded-t-md border-2 transition-all shadow-lg ${
+                className={`w-full max-w-12.5 rounded-t-md border-2 transition-[border-color,box-shadow] shadow-lg ${
                   selectedIndex === i ? 'border-indigo-400 shadow-indigo-500/20' : 'border-transparent'
                 }`}
               >
@@ -115,7 +121,7 @@ export default function SelectionSortPuzzle({
                   {value}
                 </span>
               </motion.button>
-              <span className={`mt-3 text-[10px] font-black uppercase ${isTarget ? 'text-indigo-400' : 'text-gray-600'}`}>
+              <span className={`mt-3 text-[10px] font-black uppercase ${isTarget ? 'text-indigo-500' : 'text-muted-foreground'}`}>
                 {isTarget ? 'Target' : `Idx ${i}`}
               </span>
             </div>
@@ -124,8 +130,8 @@ export default function SelectionSortPuzzle({
       </div>
 
       <button 
-        onClick={() => { setItems(data.initialState as number[]); setSortedIndex(0); setSelectedIndex(null); }}
-        className="flex items-center gap-2 px-6 py-2 bg-white/5 border border-white/10 rounded-full text-xs md:text-sm font-bold hover:bg-white/10 transition-colors"
+        onClick={() => { setItems(data.initialState as number[]); setIds((data.initialState as number[]).map((_, i) => i)); setSortedIndex(0); setSelectedIndex(null); }}
+        className="flex items-center gap-2 px-6 py-2 bg-card border border-border rounded-full text-xs md:text-sm font-bold hover:bg-muted transition-colors"
       >
         <RotateCcw size={16}/> Reset Logic
       </button>

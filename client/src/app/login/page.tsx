@@ -11,6 +11,8 @@ import api from '../../lib/axios';
 import { GoogleOAuthProvider, GoogleLogin, CredentialResponse } from '@react-oauth/google';
 import { useUserStore } from '../../store/useStore';
 
+const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? '';
+
 interface LoginFormData {
   email: string;
   password: string;
@@ -19,7 +21,10 @@ interface LoginFormData {
 interface AuthResponse {
   username: string;
   xp: number;
+  level?: number;
+  streak?: number;
   completedLevels: string[];
+  role?: 'student' | 'admin';
 }
 
 export default function LoginPage() {
@@ -27,16 +32,18 @@ export default function LoginPage() {
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginFormData>();
   
   // Explicitly type the selector to avoid 'any'
-  const setUser = useUserStore((state) => (state as { setUser: (user: AuthResponse) => void }).setUser);
+  const setUser = useUserStore((state) => state.setUser);
 
   const handleAuthSuccess = (data: AuthResponse) => {
     setUser({
       username: data.username,
       xp: data.xp,
+      level: data.level,
+      streak: data.streak,
       completedLevels: data.completedLevels || []
     });
     toast.success(`Welcome back, ${data.username}!`);
-    router.push('/dashboard');
+    router.push(data.role === 'admin' ? '/admin' : '/dashboard');
   };
 
   const onSubmit = async (data: LoginFormData) => {
@@ -64,7 +71,7 @@ export default function LoginPage() {
   };
 
   return (
-    <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID!}>
+    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
       <div className="min-h-screen flex items-center justify-center bg-background p-4 transition-colors duration-300">
         <div className="absolute inset-0 bg-indigo-500/5 blur-[120px] pointer-events-none" />
 
@@ -116,22 +123,27 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="relative my-8">
-            <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border"></div></div>
-            <div className="relative flex justify-center text-xs uppercase"><span className="px-2 bg-card text-muted-foreground">Or continue with</span></div>
-          </div>
+          {/* hidden until a Google client id is configured */}
+          {GOOGLE_CLIENT_ID && (
+            <>
+            <div className="relative my-8">
+              <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border"></div></div>
+              <div className="relative flex justify-center text-xs uppercase"><span className="px-2 bg-card text-muted-foreground">Or continue with</span></div>
+            </div>
 
-          <div className="flex justify-center w-full">
-            <GoogleLogin
-              onSuccess={handleGoogleSuccess}
-              onError={() => toast.error('Google Login Failed')}
-              theme="filled_black"
-              shape="pill"
-              size="large"
-              width="350"
-              text="continue_with"
-            />
-          </div>
+            <div className="flex justify-center w-full">
+              <GoogleLogin
+                onSuccess={handleGoogleSuccess}
+                onError={() => toast.error('Google Login Failed')}
+                theme="filled_black"
+                shape="pill"
+                size="large"
+                width="350"
+                text="continue_with"
+              />
+            </div>
+            </>
+          )}
 
           <p className="text-center text-muted-foreground text-sm mt-8">
             Don&apos;t have an account?{' '}

@@ -9,7 +9,7 @@ export default function About() {
   ];
 
   return (
-    <section id="about" className="py-24 bg-card/50">
+    <section className="py-24 bg-card/50">
       <div className="container mx-auto px-4 text-center">
         <h2 className="text-3xl font-bold mb-16">How It Works</h2>
         

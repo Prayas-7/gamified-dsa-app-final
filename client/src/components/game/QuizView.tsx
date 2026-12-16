@@ -3,12 +3,14 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLevelStore } from '../../store/levelStore';
+import { useSafeTimeout } from '../../lib/useSafeTimeout';
 import { QuizStage } from '../../types/game';
 import { toast } from 'sonner';
 import { Check, X, ArrowRight, Sparkles } from 'lucide-react';
 
 export default function QuizView({ data }: { data: QuizStage }) {
   const { nextStage, loseHeart } = useLevelStore();
+  const later = useSafeTimeout();
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [isChecked, setIsChecked] = useState(false);
 
@@ -19,11 +21,11 @@ export default function QuizView({ data }: { data: QuizStage }) {
 
     if (isCorrect) {
       toast.success('Correct!', { icon: '🎉' });
-      setTimeout(nextStage, 1000);
+      later(nextStage, 1000);
     } else {
       toast.error('Incorrect', { icon: '💔' });
       loseHeart();
-      setTimeout(() => {
+      later(() => {
         setIsChecked(false);
         setSelectedOption(null);
       }, 1500);

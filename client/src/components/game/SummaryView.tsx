@@ -13,46 +13,65 @@ import LevelUpModal from './levelUp';
 export default function SummaryView({ data }: { data: SummaryStage }) {
   const router = useRouter();
   const params = useParams();
-  const { updateProgress } = useUserStore();
-  
+  const { syncProgress, pendingLevelUp, clearLevelUp } = useUserStore();
+
   const [showLevelUp, setShowLevelUp] = useState(false);
-  const [newLevel, setNewLevel] = useState(1);
-  const hasSaved = useRef(false); 
+  // null while saving; afterwards the XP the server actually awarded
+  const [awarded, setAwarded] = useState<number | null>(null);
+  const [saveState, setSaveState] = useState<'saving' | 'saved' | 'login' | 'error'>('saving');
+  const hasSaved = useRef(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (hasSaved.current) return;
+    if (hasSaved.current) return; // StrictMode runs effects twice; save only once per attempt
     hasSaved.current = true;
 
     const topicId = Array.isArray(params.topic) ? params.topic[0] : params.topic;
     if (!topicId) return;
 
-    confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+    if (attempt === 0) confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
 
+    // The server decides the XP (first completion only); we just report which level and mode.
     const saveProgress = async () => {
       try {
-        updateProgress(data.xpReward, topicId);
         const res = await api.post('/game/progress', {
-             levelId: topicId,
-             xpEarned: data.xpReward
+          levelId: topicId,
+          mode: data.mode === 'practice' ? 'practice' : 'story',
         });
-        
-        if (res.data.hasLeveledUp) {
-            setNewLevel(res.data.level);
-            setTimeout(() => setShowLevelUp(true), 1000); 
-        }
+        syncProgress({
+          xp: res.data.xp,
+          level: res.data.level,
+          streak: res.data.streak,
+          completedLevels: res.data.completedLevels,
+        });
+        setAwarded(res.data.xpAwarded);
+        setSaveState('saved');
       } catch (error) {
-        console.error("Save failed", error);
+        console.error('Save failed', error);
+        setSaveState((error as { response?: { status?: number } })?.response?.status === 401 ? 'login' : 'error');
       }
     };
 
     saveProgress();
-  }, [data.xpReward, params.topic, updateProgress]);
+  }, [attempt, data.mode, params.topic, syncProgress]);
+
+  // Show the level-up modal shortly after the summary, and cancel if the user leaves first
+  useEffect(() => {
+    if (pendingLevelUp === null) return;
+    const id = window.setTimeout(() => setShowLevelUp(true), 900);
+    return () => window.clearTimeout(id);
+  }, [pendingLevelUp]);
+
+  const closeLevelUp = () => {
+    setShowLevelUp(false);
+    clearLevelUp();
+  };
 
   return (
     <>
       <AnimatePresence>
-        {showLevelUp && (
-          <LevelUpModal newLevel={newLevel} onClose={() => setShowLevelUp(false)} />
+        {showLevelUp && pendingLevelUp !== null && (
+          <LevelUpModal newLevel={pendingLevelUp} onClose={closeLevelUp} />
         )}
       </AnimatePresence>
 
@@ -72,9 +91,24 @@ export default function SummaryView({ data }: { data: SummaryStage }) {
           Level Complete!
         </h1>
         
-        <p className="text-lg text-muted-foreground mb-8">
-          You earned <strong className="text-foreground font-bold">{data.xpReward} XP</strong>.
+        <p className="text-lg text-muted-foreground mb-8" aria-live="polite">
+          {saveState === 'saving' && 'Saving your progress...'}
+          {saveState === 'saved' && awarded !== null && awarded > 0 && (
+            <>You earned <strong className="text-foreground font-bold">{awarded} XP</strong>.</>
+          )}
+          {saveState === 'saved' && awarded === 0 && 'Nice work! You already earned XP for this one, so no extra XP this time.'}
+          {saveState === 'login' && 'Log in to save your progress and earn XP.'}
+          {saveState === 'error' && 'Could not save your progress. Check your connection and try again later.'}
         </p>
+
+        {saveState === 'error' && (
+          <button
+            onClick={() => { hasSaved.current = false; setSaveState('saving'); setAttempt((n) => n + 1); }}
+            className="mb-4 px-6 py-2 rounded-xl border border-border font-bold"
+          >
+            Retry saving
+          </button>
+        )}
 
         {/* Navigation */}
         <button

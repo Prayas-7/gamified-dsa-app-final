@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Users, Trophy, AlertTriangle, Search, Mail, ShieldCheck } from 'lucide-react';
+import { Users, Trophy, AlertTriangle, Search, Mail } from 'lucide-react';
 import { toast } from 'sonner';
+import api from '../../../lib/axios';
 
 interface User {
   _id: string;
@@ -21,9 +22,7 @@ export default function UserManagement() {
   useEffect(() => {
     async function fetchData() {
       try {
-        const response = await fetch('http://localhost:5000/api/admin/users');
-        if (!response.ok) throw new Error('Failed to fetch users');
-        const data = await response.json();
+        const { data } = await api.get('/admin/users');
         if (data.success) setUsers(data.users);
       } catch {
         toast.error("Could not load users from MongoDB");
@@ -67,10 +66,10 @@ export default function UserManagement() {
         <div className="p-6 rounded-2xl bg-zinc-900/50 border border-zinc-800">
           <div className="flex items-center gap-3 text-orange-400 mb-2">
             <AlertTriangle size={20} />
-            <span className="text-sm font-bold uppercase tracking-wider">Needs Attention</span>
+            <span className="text-sm font-bold uppercase tracking-wider">Lowest XP</span>
           </div>
           <h3 className="text-xl font-bold text-white">{lowestPerformer?.username ?? 'N/A'}</h3>
-          <p className="text-zinc-500 text-sm">Level {lowestPerformer?.level ?? 0} • Lowest Engagement</p>
+          <p className="text-zinc-500 text-sm">Level {lowestPerformer?.level ?? 0} • {lowestPerformer?.xp ?? 0} XP</p>
         </div>
 
         <div className="p-6 rounded-2xl bg-blue-500/10 border border-blue-500/20">
@@ -94,14 +93,13 @@ export default function UserManagement() {
           />
         </div>
 
-        <table className="w-full text-left border-collapse">
+        <div className="overflow-x-auto"><table className="w-full text-left border-collapse">
           <thead>
             <tr className="text-zinc-500 text-[11px] uppercase tracking-widest bg-black/20">
               <th className="p-4 font-black">User</th>
               <th className="p-4 font-black text-center">Level</th>
               <th className="p-4 font-black text-center">XP</th>
               <th className="p-4 font-black text-center">Streak</th>
-              <th className="p-4 font-black text-right">Status</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-800">
@@ -122,13 +120,10 @@ export default function UserManagement() {
                   </span>
                 </td>
                 <td className="p-4 text-center text-orange-400">🔥 {user.streak}</td>
-                <td className="p-4 text-right">
-                   <ShieldCheck className="inline text-zinc-700 group-hover:text-blue-500 transition-colors" size={18} />
-                </td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       </div>
     </div>
   );

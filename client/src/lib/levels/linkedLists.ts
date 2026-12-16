@@ -1,4 +1,4 @@
-import { LevelStage } from '../../types/game';
+import type { LevelStage } from '../../types/game';
 
 export const linkedListLevelData: LevelStage[] = [
   // 1. Intro: The Concept

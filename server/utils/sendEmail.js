@@ -1,27 +1,35 @@
 const nodemailer = require('nodemailer');
 
-const sendEmail = async (options) => {
-  // 1. Create Transporter (Configure with your email provider)
-  // For Gmail, you might need an "App Password" if 2FA is on.
-  const transporter = nodemailer.createTransport({
-    service: 'gmail', // or use 'smtp.mailtrap.io' for testing
-    auth: {
-      user: process.env.EMAIL_USER, // e.g., 'yourname@gmail.com'
-      pass: process.env.EMAIL_PASS, // e.g., 'your-app-password'
-    },
+// Render's free web services block SMTP ports, so a deployed API needs an HTTPS
+// email service. Set BREVO_API_KEY there; local development can keep using Gmail.
+const sendViaBrevo = async ({ email, subject, message }) => {
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      sender: { name: 'Gamified DSA', email: process.env.EMAIL_USER }, // must be a verified sender
+      to: [{ email }],
+      subject,
+      textContent: message,
+    }),
+    signal: AbortSignal.timeout(10000),
   });
-
-  // 2. Define Email Options
-  const mailOptions = {
-    from: `"Gamified DSA" <${process.env.EMAIL_USER}>`,
-    to: options.email,
-    subject: options.subject,
-    html: options.message, // We will send HTML emails
-  };
-  console.log("Checking email config:", process.env.EMAIL_USER)
-  // 3. Send
-  await transporter.sendMail(mailOptions);
-
+  if (!res.ok) throw new Error(`Brevo responded ${res.status}`);
 };
-;
+
+const sendViaGmail = async ({ email, subject, message }) => {
+  const transporter = nodemailer.createTransport({
+    service: 'gmail', // use a Gmail "App Password" for EMAIL_PASS
+    auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
+  });
+  await transporter.sendMail({
+    from: `"Gamified DSA" <${process.env.EMAIL_USER}>`,
+    to: email,
+    subject,
+    text: message,
+  });
+};
+
+const sendEmail = (options) => (process.env.BREVO_API_KEY ? sendViaBrevo(options) : sendViaGmail(options));
+
 module.exports = sendEmail;

@@ -6,7 +6,9 @@ import { X } from 'lucide-react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 
-import { getRandomChallengeByTopic } from '@/src/lib/strapi'; 
+import { getChallengesByTopic } from '@/src/lib/strapi';
+import { puzzleKind } from '@/src/lib/puzzleKind';
+import SelectionSortPuzzle from '@/src/components/game/SelectionSortPuzzle';
 import PuzzleView from '@/src/components/game/PuzzleView';
 import LinearSearchPuzzle from '@/src/components/game/LinearPuzzle';
 import LinkedListPuzzle from '@/src/components/game/LinkedListPuzzle';
@@ -20,98 +22,101 @@ export default function ChallengePracticePage() {
   const { topic } = useParams();
   const currentTopic = (Array.isArray(topic) ? topic[0] : topic) || '';
 
-  const [rawPuzzle, setRawPuzzle] = useState<PuzzleStage | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [streak, setStreak] = useState<number>(0);
-  const [showSummary, setShowSummary] = useState<boolean>(false);
-  const [nonce, setNonce] = useState(0); 
-  
-  const seenIdsRef = useRef<Set<string>>(new Set());
-  const isFetching = useRef(false);
+  const [pool, setPool] = useState<PuzzleStage[] | null>(null); // null = still loading
+  const [puzzleData, setPuzzleData] = useState<PuzzleStage | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [streak, setStreak] = useState(0);
+  const [nonce, setNonce] = useState(0);
+  const [showSummary, setShowSummary] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const streakRef = useRef(0);
+  const seenRef = useRef<Set<string>>(new Set());
 
-  const loadNewChallenge = useCallback(async () => {
-    if (!currentTopic || showSummary || isFetching.current) return;
-    
-    isFetching.current = true;
-    setLoading(true);
-    
-    try {
-      let puzzle: PuzzleStage | null = null;
-      let attempts = 0;
-      const maxAttempts = 15; 
-
-      while (attempts < maxAttempts) {
-        const candidate: PuzzleStage = await getRandomChallengeByTopic(currentTopic);
-        
-        if (!candidate) break;
-        const candidateId = candidate.id.toString();
-
-        if (!seenIdsRef.current.has(candidateId)) {
-          puzzle = candidate;
-          seenIdsRef.current.add(candidateId); 
-          break;
-        }
-        
-        if (attempts === maxAttempts - 1) {
-          puzzle = candidate;
-        }
-
-        attempts++;
-      }
-
-      if (puzzle) {
-        setRawPuzzle(puzzle);
-        setNonce(n => n + 1);
-      }
-    } catch (err) {
-      console.error("Fetch error:", err);
-    } finally {
-      setLoading(false);
-      isFetching.current = false;
+  // Random puzzle the player has not seen yet; starts over once all have been shown
+  const pickNext = useCallback((all: PuzzleStage[]) => {
+    let fresh = all.filter((p) => !seenRef.current.has(p.id));
+    if (!fresh.length) {
+      seenRef.current.clear();
+      fresh = all;
     }
-  }, [currentTopic, showSummary]);
-
-  const handleSuccess = useCallback(() => {
-    setStreak(prev => {
-      const next = prev + 1;
-      setRawPuzzle(null);
-
-      if (next > 0 && next % 5 === 0) {
-        setShowSummary(true);
-        seenIdsRef.current.clear(); 
-      } else {
-        setTimeout(() => loadNewChallenge(), 300);
-      }
-      return next;
-    });
-  }, [loadNewChallenge]);
-
-  const handleFail = useCallback(() => setStreak(0), []);
+    const next = fresh[Math.floor(Math.random() * fresh.length)];
+    seenRef.current.add(next.id);
+    setPuzzleData(next);
+    setNonce((n) => n + 1);
+  }, []);
 
   useEffect(() => {
-    if (currentTopic && !rawPuzzle && !showSummary && !isFetching.current) {
-      loadNewChallenge();
-    }
-  }, [currentTopic, loadNewChallenge, rawPuzzle, showSummary]);
+    let cancelled = false;
+    getChallengesByTopic(currentTopic)
+      .then((all) => {
+        if (cancelled) return;
+        setPool(all);
+        if (all.length) pickNext(all);
+      })
+      .catch((err) => {
+        console.error('Challenge fetch failed:', err);
+        if (!cancelled) setFailed(true);
+      });
+    return () => { cancelled = true; };
+  }, [currentTopic, attempt, pickNext]);
 
-  const puzzleData: PuzzleStage | null = rawPuzzle ? {
-    ...rawPuzzle,
-    initialState: typeof rawPuzzle.initialState === 'string' ? JSON.parse(rawPuzzle.initialState) : rawPuzzle.initialState,
-    targetState: typeof rawPuzzle.targetState === 'string' ? JSON.parse(rawPuzzle.targetState) : rawPuzzle.targetState,
-  } : null;
+  const handleSuccess = useCallback(() => {
+    const next = streakRef.current + 1;
+    streakRef.current = next;
+    setStreak(next);
+    if (next % 5 === 0) setShowSummary(true);
+    else if (pool) pickNext(pool);
+  }, [pool, pickNext]);
 
-  if (loading && !puzzleData && !showSummary) {
-    return <div className="flex items-center justify-center h-screen bg-background font-bold animate-pulse">Loading {currentTopic} Challenge...</div>;
+  const handleFail = useCallback(() => {
+    streakRef.current = 0;
+    setStreak(0);
+  }, []);
+
+  // CMS unreachable, or no published challenges for this topic: say so instead of a blank screen
+  if (failed || pool?.length === 0) {
+    return (
+      <div className="fixed inset-0 z-100 flex flex-col items-center justify-center gap-4 px-4 text-center bg-background">
+        <h1 className="text-2xl font-bold">{failed ? 'Challenges are unavailable' : 'No challenges yet'}</h1>
+        <p className="text-muted-foreground max-w-md">
+          {failed ? 'The content server did not respond.' : 'No challenges have been published for this topic.'}
+        </p>
+        <div className="flex gap-3">
+          {failed && (
+            <button onClick={() => { setFailed(false); setAttempt((n) => n + 1); }} className="px-6 py-2 rounded-xl bg-indigo-600 text-white font-bold">
+              Try again
+            </button>
+          )}
+          <Link href="/dashboard/challenges" className="px-6 py-2 rounded-xl border border-border font-bold">Back</Link>
+        </div>
+      </div>
+    );
   }
+
+  if (!puzzleData) {
+    return <div className="flex items-center justify-center h-screen bg-background font-bold animate-pulse">Loading challenge...</div>;
+  }
+
+  const renderPuzzle = () => {
+    const props = { data: puzzleData, onComplete: handleSuccess, onFail: handleFail };
+    switch (puzzleKind(currentTopic, puzzleData)) {
+      case 'linked-list': return <LinkedListPuzzle {...props} />;
+      case 'tree': return <BinaryTreePuzzle {...props} />;
+      case 'linear-search': return <LinearSearchPuzzle {...props} />;
+      case 'stack': return <StackQueuePuzzle {...props} />;
+      case 'selection-sort': return <SelectionSortPuzzle {...props} />;
+      default: return <PuzzleView {...props} />;
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-100 flex flex-col bg-background text-foreground overflow-hidden">
       {!showSummary && (
         <header className="flex items-center justify-between px-8 py-4 border-b border-border bg-card/50">
-          <Link href="/dashboard/challenges"><X className="w-6 h-6 text-muted hover:text-foreground" /></Link>
+          <Link href="/dashboard/challenges"><X className="w-6 h-6 text-muted-foreground hover:text-foreground" /></Link>
           <div className="flex flex-col items-center">
             <span className="text-indigo-500 font-black text-2xl">{streak}</span>
-            <span className="text-[10px] text-muted font-bold uppercase tracking-widest">Streak</span>
+            <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">Streak</span>
           </div>
           <StatsHeader />
         </header>
@@ -121,37 +126,18 @@ export default function ChallengePracticePage() {
         <AnimatePresence mode="wait">
           {showSummary ? (
             <motion.div key="summary" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="w-full">
-              <SummaryView data={{ type: 'summary', xpReward: 50 } as SummaryStage} />
+              <SummaryView data={{ id: 'practice-summary', type: 'summary', xpReward: 50, mode: 'practice' } as SummaryStage} />
             </motion.div>
           ) : (
-            puzzleData && (
-              <motion.div 
-                key={`${puzzleData.id}-${nonce}`}
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -20 }}
-                className="w-full max-w-6xl"
-              >
-                {(() => {
-                  const pType = (puzzleData as { type?: string }).type;
-                  
-                  // ROUTING LOGIC FOR DIFFERENT PUZZLES
-                  if (currentTopic === 'linear-search') 
-                    return <LinearSearchPuzzle data={puzzleData} />;
-                  if (currentTopic.includes('linked') || pType === 'linked-list') 
-                    return <LinkedListPuzzle data={puzzleData} onComplete={handleSuccess} onFail={handleFail} />;
-                  
-                  if (currentTopic.includes('tree') || pType === 'binary-tree') 
-                    return <BinaryTreePuzzle data={puzzleData} onComplete={handleSuccess} />;
-
-                  // ADDED: STACK & QUEUE SUPPORT
-                  if (currentTopic === 'stacks' || pType === 'stacks' ) 
-                    return <StackQueuePuzzle data={puzzleData} onComplete={handleSuccess} />;
-
-                  return <PuzzleView data={puzzleData} onComplete={handleSuccess} onFail={handleFail} />;
-                })()}
-              </motion.div>
-            )
+            <motion.div
+              key={`${puzzleData.id}-${nonce}`}
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              className="w-full max-w-6xl max-h-full overflow-y-auto"
+            >
+              {renderPuzzle()}
+            </motion.div>
           )}
         </AnimatePresence>
       </main>

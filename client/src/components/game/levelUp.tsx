@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Crown, Star } from 'lucide-react';
 import confetti from 'canvas-confetti';
@@ -11,21 +11,19 @@ interface LevelUpModalProps {
 }
 
 export default function LevelUpModal({ newLevel, onClose }: LevelUpModalProps) {
-  const [mounted, setMounted] = useState(false);
-
   useEffect(() => {
-    setMounted(true);
     const end = Date.now() + 1000;
     const colors = ['#6366f1', '#a855f7', '#ec4899', '#eab308'];
 
-    (function frame() {
+    let raf = 0;
+    const frame = () => {
       confetti({ particleCount: 5, angle: 60, spread: 55, origin: { x: 0 }, colors });
       confetti({ particleCount: 5, angle: 120, spread: 55, origin: { x: 1 }, colors });
-      if (Date.now() < end) requestAnimationFrame(frame);
-    })();
+      if (Date.now() < end) raf = requestAnimationFrame(frame);
+    };
+    frame();
+    return () => cancelAnimationFrame(raf);
   }, []);
-
-  if (!mounted) return null;
 
   return (
     <motion.div

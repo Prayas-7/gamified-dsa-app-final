@@ -10,6 +10,8 @@ import { AxiosError } from 'axios';
 import api from '../../lib/axios';
 import { GoogleOAuthProvider, GoogleLogin, CredentialResponse } from '@react-oauth/google';
 
+const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? '';
+
 interface SignupFormData {
   username: string;
   email: string;
@@ -49,7 +51,7 @@ export default function SignupPage() {
   };
 
   return (
-    <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID!}>
+    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
       <div className="min-h-screen flex items-center justify-center bg-background p-4 transition-colors duration-300">
         <div className="absolute inset-0 bg-emerald-500/5 blur-[120px] pointer-events-none" />
 
@@ -68,7 +70,7 @@ export default function SignupPage() {
               <div className="relative group">
                 <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground group-focus-within:text-emerald-500 transition-colors" />
                 <input
-                  {...register('username', { required: 'Name is required', minLength: { value: 3, message: 'Min 3 chars' } })}
+                  {...register('username', { required: 'Name is required', minLength: { value: 3, message: 'Min 3 chars' }, maxLength: { value: 30, message: 'Max 30 chars' } })}
                   type="text"
                   className="w-full bg-background border border-border focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl pl-10 pr-4 py-3 outline-none transition-all placeholder-muted-foreground"
                   placeholder="AlgoMaster99"
@@ -98,7 +100,7 @@ export default function SignupPage() {
               <div className="relative group">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground group-focus-within:text-emerald-500 transition-colors" />
                 <input
-                  {...register('password', { required: 'Password is required', minLength: { value: 6, message: 'Min 6 chars' } })}
+                  {...register('password', { required: 'Password is required', minLength: { value: 8, message: 'Min 8 chars' } })}
                   type="password"
                   className="w-full bg-background border border-border focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl pl-10 pr-4 py-3 outline-none transition-all placeholder-muted-foreground"
                   placeholder="••••••••"
@@ -133,22 +135,27 @@ export default function SignupPage() {
             </button>
           </form>
 
-          <div className="relative my-8">
-            <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border"></div></div>
-            <div className="relative flex justify-center text-xs uppercase"><span className="px-2 bg-card text-muted-foreground">Or continue with</span></div>
-          </div>
+          {/* hidden until a Google client id is configured */}
+          {GOOGLE_CLIENT_ID && (
+            <>
+            <div className="relative my-8">
+              <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border"></div></div>
+              <div className="relative flex justify-center text-xs uppercase"><span className="px-2 bg-card text-muted-foreground">Or continue with</span></div>
+            </div>
 
-          <div className="flex justify-center w-full">
-            <GoogleLogin
-              onSuccess={handleGoogleSuccess}
-              onError={() => toast.error('Google Registration Failed')}
-              theme="filled_black"
-              shape="pill"
-              size="large"
-              width="350"
-              text="continue_with"
-            />
-          </div>
+            <div className="flex justify-center w-full">
+              <GoogleLogin
+                onSuccess={handleGoogleSuccess}
+                onError={() => toast.error('Google Registration Failed')}
+                theme="filled_black"
+                shape="pill"
+                size="large"
+                width="350"
+                text="continue_with"
+              />
+            </div>
+            </>
+          )}
 
           <p className="text-center text-muted-foreground text-sm mt-8">
             Already have an account?{' '}

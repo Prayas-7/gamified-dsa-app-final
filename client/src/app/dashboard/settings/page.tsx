@@ -5,14 +5,15 @@ import { toast } from 'sonner';
 import { User, Save, Loader2, Sun, AlertTriangle } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useTheme } from 'next-themes';
+import api from '../../../lib/axios';
+import { useRouter } from 'next/navigation';
+import { useUserStore } from '../../../store/useStore';
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
+  const router = useRouter();
   const [isDeleting, setIsDeleting] = useState(false);
   const [mounted, setMounted] = useState(false);
-
-  // Fallback URL in case process.env is missing during the viva
-  const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
 // 1. Updated useEffect to avoid the "cascading render" warning
   useEffect(() => {
@@ -22,32 +23,36 @@ export default function SettingsPage() {
     return () => cancelAnimationFrame(handle);
   }, []);
   
-  const { register, handleSubmit, formState: { isSubmitting } } = useForm({
-    defaultValues: {
-      username: 'Prayas Shrestha',
-      email: 'prayas@example.com',
-    }
+  const { register, handleSubmit, reset, formState: { isSubmitting } } = useForm({
+    defaultValues: { username: '', email: '' },
   });
+
+  // Load the real profile instead of showing placeholder data
+  useEffect(() => {
+    api.get('/auth/me')
+      .then((res) => reset({ username: res.data.username, email: res.data.email }))
+      .catch(() => toast.error('Could not load your profile'));
+  }, [reset]);
 
   const onUpdateProfile = async (data: { username: string }) => {
     const toastId = toast.loading('Updating profile...');
     try {
-      const response = await fetch(`${API_BASE}/api/auth/rename`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include', 
-        body: JSON.stringify({ newUsername: data.username }),
-      });
+      const res = await api.put('/auth/rename', { newUsername: data.username });
+      useUserStore.setState({ username: res.data.username });
+      toast.success('Username updated!', { id: toastId });
+    } catch (error) {
+      const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(message || 'Update failed', { id: toastId });
+    }
+  };
 
-      if (response.ok) {
-        toast.success('Username updated!', { id: toastId });
-        setTimeout(() => window.location.reload(), 1000); // Force sync
-      } else {
-        const err = await response.json();
-        toast.error(err.message || 'Update failed', { id: toastId });
-      }
+  const onSignOut = async () => {
+    try {
+      await api.post('/auth/logout');
+      useUserStore.getState().logout();
+      router.push('/login');
     } catch {
-      toast.error('Server connection failed', { id: toastId });
+      toast.error('Could not sign out. Try again.');
     }
   };
 
@@ -58,29 +63,20 @@ export default function SettingsPage() {
     const toastId = toast.loading('Deleting account...');
 
     try {
-      const response = await fetch(`${API_BASE}/api/auth/delete-account`, {
-        method: 'DELETE',
-        credentials: 'include', // This sends your auth cookie to the backend
-      });
+      await api.delete('/auth/delete-account');
+      toast.success('Account wiped. Redirecting...', { id: toastId });
 
-      if (response.ok) {
-        toast.success('Account wiped. Redirecting...', { id: toastId });
-        
-        // Clear local storage to ensure no ghost data remains
-        localStorage.clear();
-        sessionStorage.clear();
+      // Clear local storage to ensure no ghost data remains
+      localStorage.clear();
+      sessionStorage.clear();
 
-        // Use hard redirect to clear React state completely
-        setTimeout(() => {
-          window.location.href = '/signup'; 
-        }, 1500);
-      } else {
-        const err = await response.json();
-        toast.error(err.message || 'Delete failed', { id: toastId });
-        setIsDeleting(false);
-      }
-    } catch {
-      toast.error('Network error - check if server is running', { id: toastId });
+      // Use hard redirect to clear React state completely
+      setTimeout(() => {
+        window.location.href = '/signup';
+      }, 1500);
+    } catch (error) {
+      const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(message || 'Delete failed', { id: toastId });
       setIsDeleting(false);
     }
   };
@@ -134,6 +130,11 @@ export default function SettingsPage() {
           ))}
         </div>
       </div>
+
+      {/* The sidebar (with Sign Out) is hidden on phones */}
+      <button onClick={onSignOut} className="md:hidden w-full mb-8 border border-border rounded-xl py-3 font-bold">
+        Sign Out
+      </button>
 
       {/* Danger Zone */}
       <div className="border border-red-500/20 bg-red-500/5 rounded-2xl p-8 flex items-center justify-between">

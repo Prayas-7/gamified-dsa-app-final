@@ -67,6 +67,8 @@ export interface SummaryStage {
   id: string;
   type: 'summary';
   xpReward: number;
+  /** 'practice' = challenge mode (flat XP, never completes a topic). Default 'story'. */
+  mode?: 'story' | 'practice';
 }
 
 // 9. MASTER UNION

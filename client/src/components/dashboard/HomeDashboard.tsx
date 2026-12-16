@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { useUserStore } from '../../store/useStore';
+import { levelProgressPercent } from '../../lib/xp';
 import { Flame, Trophy, BookOpen, Swords, ArrowRight, Zap, Loader2, Award } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -30,8 +31,7 @@ export default function HomeDashboard() {
     graph: [] as ActivityItem[], 
   });
 
-  // Calculate Progress (Assuming 1000XP per level based on your backend logic)
-  const progressToNext = useMemo(() => (xp % 1000) / 10, [xp]);
+  const progressToNext = useMemo(() => levelProgressPercent(xp, level), [xp, level]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -58,6 +58,7 @@ export default function HomeDashboard() {
           username: data.username, 
           xp: data.xp, 
           level: data.level, 
+          streak: data.streak,
           completedLevels: data.completedLevels 
         });
         setDashboardData({ 
@@ -200,11 +201,11 @@ export default function HomeDashboard() {
              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
              <h4 className="text-emerald-600 dark:text-emerald-400 text-[10px] sm:text-xs font-bold uppercase tracking-wider">Up Next</h4>
           </div>
-          <h2 className="text-xl sm:text-2xl font-bold text-foreground capitalize truncate">Continue: {dashboardData.nextTopic.replace('-', ' ')}</h2>
+          <h2 className="text-xl sm:text-2xl font-bold text-foreground capitalize truncate">{dashboardData.nextTopic === 'course-completed' ? 'Course completed!' : `Continue: ${dashboardData.nextTopic.replace('-', ' ')}`}</h2>
           <p className="text-muted-foreground text-xs sm:text-sm font-medium">Keep your momentum high and unlock new badges.</p>
         </div>
-        <Link href={`/play/${dashboardData.nextTopic}`} className="w-full sm:w-auto px-5 py-2.5 sm:py-3 bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-black font-bold rounded-xl transition-all flex items-center justify-center gap-2 whitespace-nowrap text-sm shadow-sm">
-          Continue <ArrowRight className="w-4 h-4" />
+        <Link href={dashboardData.nextTopic === 'course-completed' ? '/dashboard/challenges' : `/play/${dashboardData.nextTopic}`} className="w-full sm:w-auto px-5 py-2.5 sm:py-3 bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-black font-bold rounded-xl transition-all flex items-center justify-center gap-2 whitespace-nowrap text-sm shadow-sm">
+          {dashboardData.nextTopic === 'course-completed' ? 'Practise' : 'Continue'} <ArrowRight className="w-4 h-4" />
         </Link>
       </motion.div>
 

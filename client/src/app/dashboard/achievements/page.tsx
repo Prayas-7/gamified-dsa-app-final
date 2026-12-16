@@ -13,7 +13,8 @@ interface Badge {
   name: string;
   icon: ReactNode;
   desc: string;
-  check: (state: UserState) => boolean;
+  /** [current, needed] */
+  progress: (state: UserState) => [number, number];
 }
 
 const BADGES: Badge[] = [
@@ -21,51 +22,50 @@ const BADGES: Badge[] = [
     id: 1, 
     name: "Data Apprentice", 
     icon: <Zap />, 
-    desc: "Began the journey into DSA.",
-    check: (state) => state.level >= 1 
+    desc: "Completed your first topic.",
+    progress: (state) => [state.completedLevels.length, 1]
   },
   { 
     id: 2, 
     name: "Array Master", 
     icon: <Shield />, 
     desc: "Mastered basic linear structures.",
-    check: (state) => state.completedLevels.includes('arrays') 
+    progress: (state) => [Number(state.completedLevels.includes('arrays')), 1]
   },
   { 
     id: 3, 
     name: "XP Grinder", 
     icon: <Flame />, 
     desc: "Earned over 500 total XP.",
-    // Changed from streak (missing in store) to XP
-    check: (state) => state.xp >= 500 
+    progress: (state) => [state.xp, 500]
   },
   { 
     id: 4, 
     name: "Challenge Seeker", 
     icon: <Swords />, 
-    desc: "Completed your first daily challenge.",
-    check: (state) => state.completedLevels.includes('daily-challenge-1') 
+    desc: "Completed three topics.",
+    progress: (state) => [state.completedLevels.length, 3]
   },
   { 
     id: 5, 
     name: "Logic Knight", 
     icon: <Award />, 
     desc: "Reached the Level 5 milestone.",
-    check: (state) => state.level >= 5 
+    progress: (state) => [state.level, 5]
   },
   { 
     id: 6, 
     name: "Stack Architect", 
     icon: <Star />, 
     desc: "Deep understanding of LIFO structures.",
-    check: (state) => state.completedLevels.includes('stack') 
+    progress: (state) => [Number(state.completedLevels.includes('stacks')), 1]
   },
   { 
     id: 7, 
     name: "DSA Veteran", 
     icon: <Trophy />, 
-    desc: "Mastered all core data structures.",
-    check: (state) => state.level >= 10 
+    desc: "Completed all 10 topics.",
+    progress: (state) => [state.completedLevels.length, 10]
   },
 ];
 
@@ -82,7 +82,8 @@ export default function AchievementsPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {BADGES.map((badge) => {
-          const isUnlocked = badge.check(userState);
+          const [current, needed] = badge.progress(userState);
+          const isUnlocked = current >= needed;
           
           return (
             <motion.div 
@@ -117,10 +118,10 @@ export default function AchievementsPage() {
               {!isUnlocked && (
                 <div className="mt-2 flex items-center gap-1.5">
                   <div className="h-1 flex-1 bg-border rounded-full overflow-hidden">
-                    <div className="h-full bg-muted-foreground/20 w-1/3" />
+                    <div className="h-full bg-indigo-500" style={{ width: `${Math.min(100, (current / needed) * 100)}%` }} />
                   </div>
                   <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                    Locked
+                    {Math.min(current, needed)}/{needed}
                   </span>
                 </div>
               )}

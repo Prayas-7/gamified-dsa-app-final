@@ -3,20 +3,15 @@ import { motion } from 'framer-motion';
 import { Lock, Check, Zap, Play } from 'lucide-react';
 import Link from 'next/link';
 import { useUserStore } from '../../store/useStore';
+import { COURSE, isUnlocked } from '../../lib/curriculum';
 import { useEffect, useState } from 'react';
 
-const levels = [
-  { id: 'arrays', title: 'Arrays Intro', x: 0, type: 'normal' },
-  { id: 'linear-search', title: 'Linear Search', x: -50, type: 'normal' },
-  { id: 'binary-search', title: 'Binary Search', x: 50, type: 'normal' },
-  { id: 'bubble-sort', title: 'Bubble Sort', x: 0, type: 'boss' }, 
-  { id: 'selection-sort', title: 'Selection Sort', x: -50, type: 'normal' },
-  { id: 'linked-lists', title: 'Linked Lists', x: 50, type: 'boss' }, 
-  { id: 'stacks', title: 'Stacks & Queues', x: 0, type: 'boss' },     
-  { id: 'hash-tables', title: 'Hash Tables', x: -50, type: 'normal' },
-  { id: 'trees', title: 'Trees & BST', x: 50, type: 'normal' },
-  { id: 'graphs', title: 'Graph Theory', x: 0, type: 'boss' },
-];
+// position and style only; ids, titles and order come from lib/curriculum
+const LAYOUT = [
+  [0, 'normal'], [-50, 'normal'], [50, 'normal'], [0, 'boss'], [-50, 'normal'],
+  [50, 'boss'], [0, 'boss'], [-50, 'normal'], [50, 'normal'], [0, 'boss'],
+] as const;
+const levels = COURSE.map((level, i) => ({ ...level, x: LAYOUT[i][0], type: LAYOUT[i][1] }));
 
 export default function SkillTree() {
   const { completedLevels } = useUserStore();
@@ -40,8 +35,7 @@ export default function SkillTree() {
 
       {levels.map((level, index) => {
         const isCompleted = completedLevels.includes(level.id);
-        const previousLevelId = index > 0 ? levels[index - 1].id : null;
-        const isLocked = index > 0 && previousLevelId && !completedLevels.includes(previousLevelId);
+        const isLocked = !isUnlocked(level.id, completedLevels);
         const isNext = !isLocked && !isCompleted;
 
         // Dampen horizontal translation on mobile screens to protect overflow boundaries
@@ -59,6 +53,9 @@ export default function SkillTree() {
           >
             <Link 
               href={isLocked ? '#' : `/play/${level.id}`}
+              onClick={(e) => isLocked && e.preventDefault()}
+              aria-disabled={!!isLocked}
+              aria-label={`${level.title}${isLocked ? ' (locked)' : isCompleted ? ' (completed)' : ''}`}
               className={`
                 relative w-24 h-24 sm:w-28 sm:h-28 rounded-full flex items-center justify-center border-b-8 transition-all duration-300 z-10 group
                 ${isCompleted ? 'bg-emerald-500 border-emerald-700 shadow-[0_0_30px_rgba(16,185,129,0.3)] dark:shadow-[0_0_30px_rgba(16,185,129,0.4)]' : ''}

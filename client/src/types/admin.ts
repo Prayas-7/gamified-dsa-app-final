@@ -1,25 +1,8 @@
-export interface Player {
-  _id: string;
-  username: string;
-  email: string;
-  currentLevel: number;
-  totalPoints: number;
-  lastActive: string;
-  status: 'active' | 'banned';
-}
-
-export interface GameAnalytics {
-  totalAttempts: number;
-  successRate: number;
-  averageTime: number; // in seconds
-  commonErrors: { errorType: string; count: number }[];
-}
-
 export interface AdminSummary {
   activeUsers: number;
-  totalPuzzles: number;
-  systemHealth: number;
-  recentLogs: string[];
+  totalCompletions: number;
+  averageCompletion: number; // percent
+  totalXP: number;
 }
 
 export interface LevelDist {
@@ -35,6 +18,8 @@ export interface PerformanceTrend {
 export interface AnalyticsData {
   success: boolean;
   averageXP: number;
+  totalStudents: number;
+  participationRate: number;
   levelDistribution: LevelDist[];
   performanceTrend: PerformanceTrend[];
 }
