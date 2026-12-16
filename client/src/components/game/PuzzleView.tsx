@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Reorder, motion } from 'framer-motion';
 import { useLevelStore } from '../../store/levelStore';
+import { useSafeTimeout } from '../../lib/useSafeTimeout';
 import { PuzzleStage } from '../../types/game';
 import { toast } from 'sonner';
 
@@ -22,6 +23,7 @@ function SelectionPuzzle({ data, onComplete, onFail }: { data: PuzzleStage, onCo
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [isWrong, setIsWrong] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const later = useSafeTimeout();
 
   const handleItemClick = (index: number) => {
     if (isSuccess || isWrong) return;
@@ -30,12 +32,12 @@ function SelectionPuzzle({ data, onComplete, onFail }: { data: PuzzleStage, onCo
     if (index === data.correctAnswer) {
       setIsSuccess(true);
       toast.success('Correct Index!', { icon: '🎉' });
-      setTimeout(onComplete, 1000);
+      later(onComplete, 1000);
     } else {
       setIsWrong(true);
       toast.error(data.hint || 'Incorrect Index!', { icon: '💔' });
       onFail();
-      setTimeout(() => { 
+      later(() => { 
         setIsWrong(false); 
         setSelectedIndex(null); 
       }, 1000);
@@ -77,6 +79,7 @@ function DraggablePuzzle({ data, onComplete, onFail }: { data: PuzzleStage, onCo
     value: getDisplayValue(item) 
   })));
   const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle');
+  const later = useSafeTimeout();
 
   const handleCheck = () => {
     // 1. Convert current items to strings for safe comparison
@@ -93,12 +96,12 @@ function DraggablePuzzle({ data, onComplete, onFail }: { data: PuzzleStage, onCo
     if (JSON.stringify(currentValues) === JSON.stringify(correctValues)) {
       setStatus('success');
       toast.success('Correct Sequence!', { icon: '🎉' });
-      setTimeout(onComplete, 1000);
+      later(onComplete, 1000);
     } else {
       setStatus('error');
       toast.error('Incorrect Order', { icon: '💔' });
       onFail();
-      setTimeout(() => setStatus('idle'), 1500);
+      later(() => setStatus('idle'), 1500);
     }
   };
 

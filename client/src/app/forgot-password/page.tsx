@@ -30,10 +30,10 @@ export default function ForgotPasswordPage() {
 
   const onEmailSubmit: SubmitHandler<EmailFormData> = async (data) => {
     try {
-      await api.post('/auth/forgot-password', { email: data.email });
+      const res = await api.post('/auth/forgot-password', { email: data.email });
       setEmail(data.email);
       setStep('OTP');
-      toast.success("OTP sent to your email!");
+      toast.success(res.data.message); // never claims the account exists
     } catch (error: unknown) {
       if (error instanceof AxiosError) {
         toast.error(error.response?.data?.message || "Failed to send OTP");
@@ -82,14 +82,17 @@ export default function ForgotPasswordPage() {
             <motion.form key="otp" onSubmit={resetForm.handleSubmit(onResetSubmit)} className="mt-6 space-y-4">
               <div className="relative group">
                 <KeyRound className="absolute left-3 top-3 w-5 h-5 text-muted-foreground" />
-                <input {...resetForm.register('otp', { required: true })} placeholder="Enter 6-digit OTP" className="w-full bg-background border border-border rounded-xl pl-10 py-2.5 outline-none focus:border-indigo-500" />
+                <input {...resetForm.register('otp', { required: true })} inputMode="numeric" maxLength={6} placeholder="Enter 6-digit OTP" className="w-full bg-background border border-border rounded-xl pl-10 py-2.5 outline-none focus:border-indigo-500" />
               </div>
               <div className="relative group">
                 <Lock className="absolute left-3 top-3 w-5 h-5 text-muted-foreground" />
-                <input {...resetForm.register('newPassword', { required: true })} type="password" placeholder="New Password" className="w-full bg-background border border-border rounded-xl pl-10 py-2.5 outline-none focus:border-indigo-500" />
+                <input {...resetForm.register('newPassword', { required: true })} type="password" minLength={8} placeholder="New Password (8+ characters)" className="w-full bg-background border border-border rounded-xl pl-10 py-2.5 outline-none focus:border-indigo-500" />
               </div>
               <button disabled={resetForm.formState.isSubmitting} className="w-full bg-indigo-600 text-white py-2.5 rounded-xl font-bold hover:bg-indigo-700 disabled:opacity-50">
                 {resetForm.formState.isSubmitting ? <Loader2 className="animate-spin mx-auto" /> : 'Reset Password'}
+              </button>
+              <button type="button" onClick={() => { resetForm.reset(); setStep('EMAIL'); }} className="w-full text-sm text-indigo-500 hover:underline">
+                Send a new code
               </button>
             </motion.form>
           )}

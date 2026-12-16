@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useLevelStore } from '../../../store/levelStore';
 import { motion } from 'framer-motion';
@@ -34,6 +34,10 @@ import GraphPuzzle from '../../../components/game/GraphPuzzle';
 import QuizView from '../../../components/game/QuizView';
 import SummaryView from '../../../components/game/SummaryView';
 import StatsHeader from '../../../components/dashboard/StatsHeader';
+import SessionGate from '../../../components/SessionGate';
+import { puzzleKind } from '../../../lib/puzzleKind';
+import { isUnlocked } from '../../../lib/curriculum';
+import { useUserStore } from '../../../store/useStore';
 
 import { LevelStage } from '../../../types/game';
 
@@ -53,38 +57,52 @@ const LEVEL_MAP: Record<string, LevelStage[]> = {
 };
 
 export default function LevelPage() {
+  return (
+    <SessionGate>
+      <Level />
+    </SessionGate>
+  );
+}
+
+function Level() {
   const { topic } = useParams();
   const router = useRouter();
   const { currentStageIndex, stages, setStages, hearts } = useLevelStore();
 
-  const [isMounted, setIsMounted] = useState(false);
-  const currentTopic = Array.isArray(topic) ? topic[0] : topic;
+  const currentTopic = (Array.isArray(topic) ? topic[0] : topic) || '';
+  const levelStages = LEVEL_MAP[currentTopic];
+  const completedLevels = useUserStore((s) => s.completedLevels);
 
-  // Hydration Fix: Avoid cascading renders
+  // Load on entry and EMPTY the store on exit. Without the cleanup, re-opening a level
+  // briefly rendered wherever you had left it (e.g. its Summary screen, or "Game Over").
   useEffect(() => {
-    const handle = requestAnimationFrame(() => {
-      setIsMounted(true);
-    });
-    return () => cancelAnimationFrame(handle);
-  }, []);
-
-  // Sync stages when topic or mount status changes
-  useEffect(() => {
-    if (isMounted && currentTopic && LEVEL_MAP[currentTopic]) {
-      setStages(LEVEL_MAP[currentTopic]);
-    }
-  }, [currentTopic, isMounted, setStages]);
+    if (!levelStages) return;
+    setStages(levelStages);
+    return () => setStages([]);
+  }, [levelStages, setStages]);
 
   const currentStage = stages[currentStageIndex];
 
+  // 0. Unknown or still-locked topic
+  if (!levelStages || !isUnlocked(currentTopic, completedLevels)) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-background text-foreground space-y-4 px-4 text-center">
+        <h1 className="text-3xl font-extrabold">{levelStages ? 'Level locked' : 'Level not found'}</h1>
+        {levelStages && <p className="text-muted-foreground">Finish the previous topic on the course map first.</p>}
+        <Link href="/dashboard/course" className="px-6 py-3 bg-muted border border-border rounded-xl font-bold hover:bg-border transition-colors">
+          Back to Course Map
+        </Link>
+      </div>
+    );
+  }
+
   // 1. Loading State
-  if (!isMounted || !currentStage) {
+  // `stages !== levelStages` means the store does not hold this level yet.
+  if (!currentStage || stages !== levelStages) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-background text-muted-foreground space-y-4">
         <Loader2 className="w-12 h-12 text-indigo-500 animate-spin" />
-        <p className="font-mono text-sm tracking-widest uppercase opacity-70">
-          Spawning Level Engine...
-        </p>
+        <p className="font-mono text-sm tracking-widest uppercase opacity-70">Loading level...</p>
       </div>
     );
   }
@@ -95,6 +113,12 @@ export default function LevelPage() {
       <div className="h-screen flex flex-col items-center justify-center bg-background text-foreground px-4 text-center">
         <h1 className="text-5xl font-extrabold text-red-500 mb-2">Game Over</h1>
         <p className="text-muted-foreground mb-6 text-lg">You ran out of hearts.</p>
+        <button
+          onClick={() => setStages(levelStages)}
+          className="mb-3 px-8 py-3 bg-indigo-600 text-white rounded-xl font-bold"
+        >
+          Try Again
+        </button>
         <button
           onClick={() => router.push('/dashboard')}
           className="px-8 py-3 bg-muted border border-border rounded-xl font-bold hover:bg-border transition-colors"
@@ -126,11 +150,11 @@ export default function LevelPage() {
           </div>
         </div>
 
-        <StatsHeader />
+        <StatsHeader showHearts />
       </header>
 
       {/* MAIN CONTENT AREA */}
-      <main className="container mx-auto px-4 py-8">
+      <main key={currentStage.id} className="container mx-auto px-4 py-8">
         
         {/* VIEW 1: INTRO */}
         {currentStage.type === 'intro' && <IntroView data={currentStage} />}
@@ -138,36 +162,20 @@ export default function LevelPage() {
         {/* VIEW 2: GRAPH (New Logic Integration) */}
         {currentStage.type === 'graph' && <GraphPuzzle data={currentStage} />}
 
-        {/* VIEW 3: PUZZLES & ALGORITHMS (Where Arrays Live) */}
-        {(currentStage.type === 'puzzle' || currentStage.type === 'algorithm-puzzle') && (
-          <>
-            {/* Specific Logic Components */}
-            {currentTopic === 'trees' && <BinaryTreePuzzle data={currentStage} />}
-            {currentTopic === 'linear-search' && <LinearSearchPuzzle data={currentStage} />}
-            {currentTopic === 'binary-search' && <BinarySearchPuzzle data={currentStage} />}
-            {currentTopic === 'bubble-sort' && <BubbleSortPuzzle data={currentStage} />}
-            {currentTopic === 'selection-sort' && <SelectionSortPuzzle data={currentStage} />}
-            {currentTopic === 'hash-tables' && <HashTablePuzzle data={currentStage} />}
-            {currentTopic?.includes('stack') && <StackPuzzle data={currentStage} />}
-            {currentTopic?.includes('linked-list') && <LinkedListPuzzle data={currentStage} />}
-
-            {/* THE ARRAYS FIX: Render PuzzleView if not one of the custom components above */}
-            {![
-              'trees',
-              'linear-search',
-              'binary-search',
-              'bubble-sort',
-              'selection-sort',
-              'hash-tables',
-              'stack',
-              'stacks',
-              'linked-list',
-              'linked-lists'
-            ].some(key => currentTopic?.includes(key)) && (
-              <PuzzleView data={currentStage} />
-            )}
-          </>
-        )}
+        {/* VIEW 3: PUZZLES, routed by data shape (see lib/puzzleKind) */}
+        {(currentStage.type === 'puzzle' || currentStage.type === 'algorithm-puzzle') && (() => {
+          switch (puzzleKind(currentTopic, currentStage)) {
+            case 'linked-list': return <LinkedListPuzzle data={currentStage} />;
+            case 'tree': return <BinaryTreePuzzle data={currentStage} />;
+            case 'linear-search': return <LinearSearchPuzzle data={currentStage} />;
+            case 'binary-search': return <BinarySearchPuzzle data={currentStage} />;
+            case 'bubble-sort': return <BubbleSortPuzzle data={currentStage} />;
+            case 'selection-sort': return <SelectionSortPuzzle data={currentStage} />;
+            case 'hash-buckets': return <HashTablePuzzle data={currentStage} />;
+            case 'stack': return <StackPuzzle data={currentStage} />;
+            default: return <PuzzleView data={currentStage} />;
+          }
+        })()}
 
         {/* VIEW 4: QUIZ */}
         {currentStage.type === 'quiz' && <QuizView data={currentStage} />}

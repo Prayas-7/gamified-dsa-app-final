@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useUserStore } from '../../store/useStore';
+import { levelProgressPercent } from '../../lib/xp';
 import api from '../../lib/axios';
 import { toast } from 'sonner';
 
@@ -38,7 +39,7 @@ export default function Sidebar() {
   const { username, xp, level, logout: clearStore } = useUserStore();
 
   // Simplified progress calculation to match your dashboard dashboard logic
-  const progressPercent = Math.min(100, (xp % 1000) / 10);
+  const progressPercent = levelProgressPercent(xp, level);
 
   const handleLogout = async () => {
     try {
@@ -61,7 +62,7 @@ export default function Sidebar() {
           return (
             <Link key={item.href} href={item.href} className={clsx(
               "p-1.5 rounded-lg transition-colors",
-              isActive ? "text-indigo-600" : "text-muted"
+              isActive ? "text-indigo-600" : "text-muted-foreground"
             )}>
               <item.icon size={22} />
             </Link>
@@ -71,7 +72,6 @@ export default function Sidebar() {
 
       {/* DESKTOP SIDEBAR */}
       <aside 
-        key={resolvedTheme} 
         className="hidden md:flex w-64 h-screen fixed left-0 top-0 flex-col p-4 z-50 border-r border-border transition-colors duration-300 bg-background text-foreground"
       >
         {/* Profile Card */}
@@ -100,7 +100,7 @@ export default function Sidebar() {
                 href={item.href}
                 className={clsx(
                   'flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all',
-                  isActive ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'text-muted hover:bg-card hover:text-foreground'
+                  isActive ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'text-muted-foreground hover:bg-card hover:text-foreground'
                 )}
               >
                 <item.icon size={18} />
@@ -114,14 +114,14 @@ export default function Sidebar() {
         <div className="pt-4 border-t border-border space-y-1">
           <button
             onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-            className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold text-muted hover:bg-card hover:text-foreground transition-all"
+            className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold text-muted-foreground hover:bg-card hover:text-foreground transition-all"
           >
             {resolvedTheme === 'dark' ? <><Sun size={18} /> Light Mode</> : <><Moon size={18} /> Dark Mode</>}
           </button>
 
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold text-muted hover:bg-card hover:text-rose-500 transition-all"
+            className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold text-muted-foreground hover:bg-card hover:text-rose-500 transition-all"
           >
             <LogOut size={18} />
             Sign Out

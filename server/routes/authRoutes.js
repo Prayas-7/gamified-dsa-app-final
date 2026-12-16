@@ -1,40 +1,30 @@
 const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/authMiddleware');
-// 1. IMPORT ALL FUNCTIONS correctly
-const { 
-  registerUser, 
-  loginUser, 
-  googleLogin,      // Matches controller export
-  forgotPassword,   // Matches controller export
+const { authLimiter, otpLimiter } = require('../middleware/rateLimiters');
+const {
+  registerUser,
+  loginUser,
+  googleLogin,
+  forgotPassword,
   resetPassword,
   logoutUser,
   deleteAccount,
   renameUser,
-     // Matches controller export
+  getMe,
 } = require('../controllers/authController');
 
-// 2. DEFINE ROUTES using the imported functions
+router.post('/signup', authLimiter, registerUser);
+router.post('/login', authLimiter, loginUser);
+router.post('/google', authLimiter, googleLogin);
 
-// Standard Auth
-router.post('/signup', registerUser);
-router.post('/login', loginUser);
+// Sending and guessing reset codes is strictly rate limited
+router.post('/forgot-password', otpLimiter, forgotPassword);
+router.post('/reset-password', otpLimiter, resetPassword);
 
-// Google Auth
-router.post('/google', googleLogin); // <--- This fixes the 404
-
-// Password Reset Flow
-router.post('/forgot-password', forgotPassword); // Sends the OTP
-router.post('/reset-password', resetPassword);   // Verifies OTP & updates password
-
-// Logout Route
 router.post('/logout', logoutUser);
-
-router.delete('/delete-account', protect, deleteAccount);
+router.get('/me', protect, getMe);
 router.put('/rename', protect, renameUser);
-
-// Routes we haven't built controllers for yet (Commented out to prevent crash)
-// router.post('/refresh-token', refreshToken);
-// router.post('/logout', logoutUser);
+router.delete('/delete-account', protect, deleteAccount);
 
 module.exports = router;

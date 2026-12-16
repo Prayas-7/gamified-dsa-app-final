@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { Trophy, User as UserIcon, Loader2 } from 'lucide-react';
 import api from '../../../lib/axios';
 import clsx from 'clsx';
+import { useUserStore } from '../../../store/useStore';
 
 interface LeaderboardUser {
   _id: string;
@@ -14,6 +15,8 @@ interface LeaderboardUser {
 export default function LeaderboardPage() {
   const [leaderboardData, setLeaderboardData] = useState<LeaderboardUser[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const username = useUserStore((s) => s.username);
 
   useEffect(() => {
     const fetchLeaderboard = async () => {
@@ -22,6 +25,7 @@ export default function LeaderboardPage() {
         setLeaderboardData(res.data);
       } catch (err) {
         console.error("Leaderboard fetch error", err);
+        setFailed(true);
       } finally {
         setLoading(false);
       }
@@ -47,7 +51,7 @@ export default function LeaderboardPage() {
           <Trophy className="w-8 h-8 sm:w-10 sm:h-10 text-amber-500" />
           Global Leaderboard
         </h1>
-        <p className="text-muted-foreground mt-2 text-base sm:text-lg">Top learners this week</p>
+        <p className="text-muted-foreground mt-2 text-base sm:text-lg">Top 10 learners of all time</p>
       </div>
 
       {/* The List Table Card */}
@@ -62,6 +66,11 @@ export default function LeaderboardPage() {
 
         {/* Dynamic Leaderboard Rows */}
         <div className="divide-y divide-border">
+          {leaderboardData.length === 0 && (
+            <p className="p-8 text-center text-muted-foreground">
+              {failed ? 'Could not load the leaderboard. Refresh to try again.' : 'No players yet.'}
+            </p>
+          )}
           {leaderboardData.map((user, index) => (
             <motion.div
               key={user._id}
@@ -89,7 +98,7 @@ export default function LeaderboardPage() {
                   <UserIcon className="w-5 h-5 sm:w-6 sm:h-6 text-muted-foreground" />
                 </div>
                 <div className="font-bold text-sm sm:text-lg truncate pr-2">
-                  {user.username}
+                  {user.username}{user.username === username && <span className="ml-2 text-xs text-indigo-500">(you)</span>}
                 </div>
               </div>
 

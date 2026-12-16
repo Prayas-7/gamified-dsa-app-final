@@ -1,17 +1,17 @@
 # Gamified DSA App
 
-A web app that teaches data structures and algorithms through interactive puzzles instead of passive reading. Learners work through a skill tree of topics, solve visual puzzles (swap bars to sort an array, build a tree, traverse a graph), take quizzes, and earn XP, levels and daily streaks. Admins can see user stats and analytics, and content editors can add new challenges without touching code.
+A web app that teaches data structures and algorithms through interactive puzzles instead of passive reading. Learners work through a skill tree of topics, solve visual puzzles (swap bars to sort an array, build a tree, traverse a graph), take quizzes, and earn XP, levels and daily streaks. Admins can see user stats and analytics, and content editors can add practice challenges without touching code.
 
 <!-- Add 2-3 screenshots here: dashboard / skill tree, a puzzle in progress, admin analytics -->
 
 ## Features
 
-- **10 DSA topics:** arrays, linked lists, stacks, linear search, binary search, bubble sort, selection sort, hash tables, trees and graphs
+- **10 DSA topics, unlocked in order:** arrays, linked lists, stacks, linear search, binary search, bubble sort, selection sort, hash tables, trees and graphs
 - **Interactive puzzles** for most topics, plus intro stages and quizzes
 - **Gamification:** XP, levels, daily streaks, a leaderboard and a skill-tree dashboard
 - **Authentication:** email and password signup, Google sign-in, and password reset by emailed one-time code (OTP)
 - **Admin area:** user list, summary stats and charts (average XP, level distribution)
-- **Headless CMS:** topics, levels and challenges are managed in Strapi
+- **Headless CMS:** practice-mode challenges are managed in Strapi (story-mode levels are defined in `client/src/lib/levels`)
 
 ## Tech stack
 
@@ -30,38 +30,44 @@ git clone https://github.com/Prayas-7/gamified-dsa-app-final.git
 cd gamified-dsa-app-final
 ```
 
-**1. Server** (`server/.env`)
-
-```
-PORT=5000
-MONGO_URI=your_mongodb_connection_string
-JWT_SECRET=your_secret
-CLIENT_URL=http://localhost:3000
-GOOGLE_CLIENT_ID=your_google_client_id
-EMAIL_USER=your_email_address
-EMAIL_PASS=your_email_app_password
-```
+**1. Server**: copy `server/.env.example` to `server/.env` and fill in `MONGO_URI`, `JWT_SECRET` and `CLIENT_URL`.
 
 ```bash
-cd server && npm install && npm run dev   # if there is no dev script, use: npx nodemon server.js
+cd server && npm install && npm run dev      # http://localhost:5000
+npm run make-admin -- you@example.com        # after signing up, to open /admin
 ```
 
-**2. CMS** (copy `cms/.env.example` to `cms/.env` and fill in the keys)
-
-```bash
-cd cms && npm install && npm run develop   # runs on http://localhost:1337
-```
-
-**3. Client** (`client/.env.local`)
-
-```
-NEXT_PUBLIC_API_URL=http://localhost:5000/api
-NEXT_PUBLIC_GOOGLE_CLIENT_ID=your_google_client_id
-```
+**2. CMS** (only needed for practice mode): copy `cms/.env.example` to `cms/.env` and fill in the keys.
 
 ```bash
-cd client && npm install && npm run dev   # runs on http://localhost:3000
+cd cms && npm install && npm run develop     # http://localhost:1337
 ```
+
+In the Strapi admin: create Topics whose `topicId` is `arrays`, `linked-lists`, `trees`, `stacks` or `selection-sort`, add and **publish** Challenges, then under Settings > Users & Permissions > Roles > Public allow `find` on Challenge and Topic.
+
+**3. Client**: copy `client/.env.example` to `client/.env.local`.
+
+```bash
+cd client && npm install && npm run dev      # http://localhost:3000
+```
+
+The browser calls `/api/...` on the Next.js site, which forwards to `BACKEND_URL`. Leave `NEXT_PUBLIC_API_URL` unset.
+
+## Tests
+
+```bash
+cd server && npm test
+cd client && npm test && npm run lint && npm run build
+```
+
+## Deploying
+
+| Where | Variables |
+| --- | --- |
+| API (e.g. Render) | `MONGO_URI`, `JWT_SECRET`, `CLIENT_URL`, `NODE_ENV=production`, `BREVO_API_KEY`, `EMAIL_USER`, `GOOGLE_CLIENT_ID`, `TRUST_PROXY_HOPS=2` when behind Vercel |
+| Client (e.g. Vercel) | `BACKEND_URL`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `NEXT_PUBLIC_STRAPI_URL` |
+
+Practice mode needs a deployed Strapi. Without one it shows "Challenges are unavailable"; story mode still works.
 
 ## Project structure
 

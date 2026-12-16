@@ -1,157 +1,96 @@
 const User = require('../models/User');
+const { CURRICULUM, canonicalList } = require('../constants/curriculum');
+const { calculateLevel, effectiveStreak, recentActivity, computeProgress } = require('../utils/gameLogic');
 
-// --- HELPER: Calculate Level based on XP ---
-const calculateLevel = (xp) => {
-  return Math.floor(Math.sqrt(xp / 100)) + 1;
-};
-
-// --- HELPER: Check if two dates are the same day ---
-const isSameDay = (d1, d2) => {
-  return d1.getFullYear() === d2.getFullYear() &&
-    d1.getMonth() === d2.getMonth() &&
-    d1.getDate() === d2.getDate();
-};
-
-// 1. GET DASHBOARD DATA
+// 1. DASHBOARD
 exports.getDashboardData = async (req, res) => {
-  // Debug logs
-  console.log("-----------------------------------");
-  console.log("HIT DASHBOARD ENDPOINT");
-  console.log("User ID from Token:", req.user._id);
-
   try {
-    const user = await User.findById(req.user._id);
+    const user = await User.findById(req.user._id).lean();
     if (!user) return res.status(404).json({ message: 'User not found' });
 
-    // 1. EXACT ORDER from your SkillTree.tsx
-    // If you miss one here, the "Continue" button will skip it!
-    const curriculum = [
-        'arrays', 
-        'linear-search', 
-        'binary-search', 
-        'bubble-sort', 
-        'selection-sort', // Added (was missing)
-        'linked-lists', 
-        'stacks', 
-        'hash-tables',    // Added (was missing)
-        'trees', 
-        'graphs'
-    ];
-
-    let nextTopic = 'arrays'; // Default for new users
-    let allCompleted = true; // Flag to check if game is finished
-
-    // 2. Logic to find the First Unfinished Level
-    if (user.completedLevels && user.completedLevels.length > 0) {
-        for (const topic of curriculum) {
-          if (!user.completedLevels.includes(topic)) {
-            nextTopic = topic;
-            allCompleted = false;
-            break; // Found the next step! Stop looking.
-          }
-        }
-    } else {
-        allCompleted = false;
-    }
-
-    // 3. Handle "Game Over" (All levels done)
-    if (allCompleted) {
-        nextTopic = 'course-completed'; // You can handle this in frontend later
-    }
-
-    // Format Activity Graph (Last 7 days)
-    const today = new Date();
-    const last7DaysActivity = [];
-    
-    for (let i = 6; i >= 0; i--) {
-        const d = new Date();
-        d.setDate(today.getDate() - i);
-        
-        const active = user.activityLog && user.activityLog.some(logDate => isSameDay(new Date(logDate), d));
-        
-        last7DaysActivity.push({ 
-            day: d.toLocaleDateString('en-US', { weekday: 'short' }), 
-            active: active || false 
-        });
-    }
+    const completed = canonicalList(user.completedLevels);
+    const next = CURRICULUM.find((l) => !completed.includes(l.id));
 
     res.status(200).json({
       username: user.username,
       xp: user.xp,
       level: calculateLevel(user.xp),
-      streak: user.streak || 0,
-      completedLevels: user.completedLevels || [],
-      nextTopic, 
-      activityGraph: last7DaysActivity
+      streak: effectiveStreak(user.streak, user.lastActiveDate),
+      completedLevels: completed,
+      nextTopic: next ? next.id : 'course-completed',
+      activityGraph: recentActivity(user.activityLog),
     });
-
   } catch (error) {
-    console.error(error);
+    console.error('Dashboard error:', error);
     res.status(500).json({ message: 'Server Error' });
   }
 };
 
-// 2. UPDATE PROGRESS (Unchanged, but included for completeness)
+// 2. LEVEL FINISHED
+// The client only says WHICH level and in WHICH mode ("story" | "practice").
+// The server decides the XP, so it cannot be inflated from the browser, and
+// replaying a level never pays twice. A compare-and-swap on `xp` keeps two
+// simultaneous requests (double click, two tabs) from both being paid.
 exports.updateProgress = async (req, res) => {
   try {
-    const { levelId, xpEarned } = req.body;
-    const userId = req.user._id; 
-
-    const user = await User.findById(userId);
-    if (!user) return res.status(404).json({ message: 'User not found' });
-
-    // Streak Logic
+    const { levelId, mode } = req.body;
     const now = new Date();
-    const lastActive = user.lastActiveDate ? new Date(user.lastActiveDate) : null;
 
-    if (!lastActive) {
-        user.streak = 1; 
-    } else if (!isSameDay(now, lastActive)) {
-        const yesterday = new Date();
-        yesterday.setDate(now.getDate() - 1);
-        if (isSameDay(lastActive, yesterday)) {
-            user.streak += 1; 
-        } else {
-            user.streak = 1; 
-        }
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const user = await User.findById(req.user._id).lean();
+      if (!user) return res.status(404).json({ message: 'User not found' });
+
+      const result = computeProgress(user, { levelId, mode }, now);
+      if (result.error) return res.status(result.status).json({ message: result.error });
+
+      const set = {
+        xp: result.xp,
+        level: result.level,
+        streak: result.streak,
+        lastActiveDate: now,
+        activityLog: result.activityLog,
+        completedLevels: result.completedLevels,
+      };
+      if (result.practiceAwarded) set.lastPracticeAt = now;
+
+      const updated = await User.findOneAndUpdate(
+        { _id: user._id, xp: user.xp },
+        { $set: set },
+        { new: true }
+      ).lean();
+
+      if (!updated) continue; // someone else changed this user first: re-read and recompute
+
+      return res.status(200).json({
+        success: true,
+        xpAwarded: result.xpAwarded,
+        leveledUp: result.leveledUp,
+        xp: updated.xp,
+        level: updated.level,
+        streak: updated.streak,
+        completedLevels: updated.completedLevels,
+      });
     }
-    
-    user.lastActiveDate = now;
-    if (!user.activityLog) user.activityLog = [];
-    user.activityLog.push(now);
 
-    // XP Logic
-    user.xp += xpEarned;
-    user.level = calculateLevel(user.xp);
-
-    if (levelId && !user.completedLevels.includes(levelId)) {
-      user.completedLevels.push(levelId);
-    }
-
-    await user.save();
-
-    res.status(200).json({
-      success: true,
-      xp: user.xp,
-      level: user.level,
-      streak: user.streak,
-      message: 'Progress saved!'
-    });
+    res.status(409).json({ message: 'Progress is being updated, please try again' });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error('Update progress error:', error);
+    res.status(500).json({ message: 'Server Error' });
   }
 };
 
-// 3. GET LEADERBOARD
+// 3. LEADERBOARD
 exports.getLeaderboard = async (req, res) => {
   try {
-    const users = await User.find({})
-      .select('username xp') 
-      .sort({ xp: -1 })
-      .limit(10);
+    const users = await User.find({ role: 'student' })
+      .select('username xp')
+      .sort({ xp: -1, createdAt: 1 })
+      .limit(10)
+      .lean();
 
     res.status(200).json(users);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error('Leaderboard error:', error);
+    res.status(500).json({ message: 'Server Error' });
   }
 };

@@ -3,7 +3,8 @@
 import { useState, useRef, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { PuzzleStage, GraphNode } from '../../types/game';
-import { useLevelStore } from '../../store/levelStore'; // Added for Story Mode fallback
+import { useLevelStore } from '../../store/levelStore';
+import { useSafeTimeout } from '../../lib/useSafeTimeout'; // Added for Story Mode fallback
 import { toast } from 'sonner';
 import { RotateCcw, XCircle } from 'lucide-react';
 
@@ -13,11 +14,12 @@ interface LinkedListProps {
   onFail?: () => void;     
 }
 
-export default function LinkedListPuzzle({ data, onComplete }: LinkedListProps) {
+export default function LinkedListPuzzle({ data, onComplete, onFail }: LinkedListProps) {
   // 1. STORY MODE COMPATIBILITY LOGIC
   // If parent (Challenge Mode) doesn't provide handlers, use the LevelStore (Story Mode)
   const { nextStage } = useLevelStore();
   const handleSuccess = onComplete || nextStage;
+  const later = useSafeTimeout();
 
   // 2. STATE MANAGEMENT
   // useMemo ensures that when the initial state changes, the nodes reset automatically
@@ -45,6 +47,8 @@ export default function LinkedListPuzzle({ data, onComplete }: LinkedListProps) 
       node.id === selectedSourceId ? { ...node, next: clickedId } : node
     );
     setNodes(newNodes);
+    const wanted = (data.targetState as GraphNode[] | undefined)?.find((n) => n.id === selectedSourceId);
+    if (wanted && (wanted.next ?? null) !== clickedId) onFail?.();
     setSelectedSourceId(null);
     checkSolution(newNodes);
   };
@@ -74,7 +78,7 @@ export default function LinkedListPuzzle({ data, onComplete }: LinkedListProps) 
       toast.success('Chain Restored!', { icon: '🔗' });
       
       // Use the resolved success handler
-      setTimeout(handleSuccess, 800);
+      later(handleSuccess, 800);
     }
   };
 

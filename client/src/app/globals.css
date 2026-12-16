@@ -6,7 +6,11 @@
     --foreground: #171717;
     --card: #f8fafc;
     --border: rgba(0, 0, 0, 0.08);
-    --muted: #64748b;
+    --muted: #f1f5f9;
+    --muted-foreground: #64748b;
+    --primary: #4f46e5;
+    --primary-foreground: #ffffff;
+    --accent: #eef2ff;
   }
 
   /* Ensure this class selector is recognized */
@@ -15,7 +19,11 @@
     --foreground: #ededed;
     --card: #111111;
     --border: rgba(255, 255, 255, 0.1);
-    --muted: #94a3b8;
+    --muted: #1f2937;
+    --muted-foreground: #94a3b8;
+    --primary: #6366f1;
+    --primary-foreground: #ffffff;
+    --accent: #1e1b4b;
   }
 }
 
@@ -25,6 +33,10 @@
   --color-card: var(--card);
   --color-border: var(--border);
   --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
 }
 
 @layer base {

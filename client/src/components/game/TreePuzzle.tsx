@@ -4,6 +4,7 @@ import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion'; // Removed AnimatePresence as it wasn't used in this file
 import { PuzzleStage, GraphNode } from '../../types/game';
 import { useLevelStore } from '../../store/levelStore';
+import { useSafeTimeout } from '../../lib/useSafeTimeout';
 import { toast } from 'sonner';
 import { GitBranch } from 'lucide-react';
 
@@ -17,13 +18,15 @@ interface TreePoint extends GraphNode {
 interface BinaryTreeProps {
   data: PuzzleStage;
   onComplete?: () => void; // Optional so Story Mode still works
+  onFail?: () => void;
 }
 
-export default function BinaryTreePuzzle({ data, onComplete }: BinaryTreeProps) {
+export default function BinaryTreePuzzle({ data, onComplete, onFail }: BinaryTreeProps) {
   const { nextStage } = useLevelStore();
 
   // 2. UPDATED: Define which function to call on success
   const handleSuccess = onComplete || nextStage;
+  const later = useSafeTimeout();
 
   // 1. Calculate Coordinates (Pyramid Mapping)
   const treeData: TreePoint[] = useMemo(() => {
@@ -76,10 +79,12 @@ export default function BinaryTreePuzzle({ data, onComplete }: BinaryTreeProps) 
     // BST Logic Check
     if (isLeftChild && target > Number(currentNode.value)) {
       toast.error("BST Violation!", { description: `${target} > ${currentNode.value}. Go RIGHT.` });
+      onFail?.();
       return;
     }
     if (isRightChild && target < Number(currentNode.value)) {
       toast.error("BST Violation!", { description: `${target} < ${currentNode.value}. Go LEFT.` });
+      onFail?.();
       return;
     }
 
@@ -91,7 +96,7 @@ export default function BinaryTreePuzzle({ data, onComplete }: BinaryTreeProps) 
       toast.success("🎯 Target Found!", { description: "Advancing..." });
       
       // 3. UPDATED: Call handleSuccess instead of nextStage
-      setTimeout(handleSuccess, 1500);
+      later(handleSuccess, 1500);
     }
   };
 

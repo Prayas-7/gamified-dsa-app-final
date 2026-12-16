@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLevelStore } from '../../store/levelStore';
+import { useSafeTimeout } from '../../lib/useSafeTimeout';
 import { PuzzleStage } from '../../types/game';
 import { toast } from 'sonner';
 import { ArrowUp, ArrowRight, RotateCcw, LayoutList } from 'lucide-react';
@@ -11,10 +12,11 @@ type PuzzleItem = NonNullable<PuzzleStage['initialState']>[number];
 
 const getVal = (item: PuzzleItem) => (typeof item === 'object' ? item.value : item);
 
-export default function StackQueuePuzzle({ data, onComplete }: { data: PuzzleStage, onComplete?: () => void }) {
+export default function StackQueuePuzzle({ data, onComplete, onFail }: { data: PuzzleStage, onComplete?: () => void, onFail?: () => void }) {
   // Use either the passed onComplete (for challenges) or the store's nextStage (for story)
   const { nextStage } = useLevelStore();
   const handleFinish = onComplete || nextStage;
+  const later = useSafeTimeout();
 
   const [container, setContainer] = useState<PuzzleItem[]>([]);
   const [bank, setBank] = useState<PuzzleItem[]>(data.initialState || []);
@@ -31,6 +33,7 @@ export default function StackQueuePuzzle({ data, onComplete }: { data: PuzzleSta
     const currentSize = container.length;
     if (data.targetState && getVal(item) !== getVal(data.targetState[currentSize])) {
       toast.error("Incorrect order!", { icon: '⚠️' });
+      onFail?.();
       return; 
     }
 
@@ -72,7 +75,7 @@ export default function StackQueuePuzzle({ data, onComplete }: { data: PuzzleSta
     if (JSON.stringify(currentValues) === JSON.stringify(targetValues)) {
       setIsSolved(true);
       toast.success(`${isQueue ? 'Queue' : 'Stack'} Match!`, { icon: '✅' });
-      setTimeout(handleFinish, 1500);
+      later(handleFinish, 1500);
     }
   };
 
@@ -122,7 +125,7 @@ export default function StackQueuePuzzle({ data, onComplete }: { data: PuzzleSta
           </button>
           
           {/* We use flex-col-reverse for stack, and flex-col for Queue visualization if you prefer */}
-          <div className={`w-36 h-72 border-b-4 border-l-4 border-r-4 border-muted rounded-b-xl bg-card/30 flex ${isQueue ? 'flex-col' : 'flex-col-reverse'} items-center p-3 gap-2 overflow-hidden shadow-inner relative`}>
+          <div className={`w-36 h-72 border-b-4 border-l-4 border-r-4 border-slate-400 dark:border-slate-600 rounded-b-xl bg-card/30 flex ${isQueue ? 'flex-col' : 'flex-col-reverse'} items-center p-3 gap-2 overflow-hidden shadow-inner relative`}>
              <AnimatePresence>
                 {container.map((item, index) => (
                   <motion.div 

@@ -1,7 +1,9 @@
+import SessionGate from '../../components/SessionGate';
 import Sidebar from '../../components/dashboard/Sidebar';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
+    <SessionGate>
     <div className="min-h-screen bg-background transition-colors duration-300">
       <Sidebar />
       
@@ -19,5 +21,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
       </main>
     </div>
+    </SessionGate>
   );
 }

@@ -3,12 +3,14 @@
 import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { useLevelStore } from '../../store/levelStore';
+import { useSafeTimeout } from '../../lib/useSafeTimeout';
 import { PuzzleStage } from '../../types/game';
 import { toast } from 'sonner';
 import { Hash, Archive, ArrowRight, CornerRightDown } from 'lucide-react';
 
 export default function HashPuzzle({ data }: { data: PuzzleStage }) {
   const { nextStage, loseHeart } = useLevelStore();
+  const later = useSafeTimeout();
   const [isSuccess, setIsSuccess] = useState(false);
   const [mounted, setMounted] = useState(false);
   
@@ -25,7 +27,7 @@ export default function HashPuzzle({ data }: { data: PuzzleStage }) {
     if (index === data.targetValue) {
       setIsSuccess(true);
       toast.success('Perfect Mapping!', { description: `${keyToHash} % ${modulo} = ${index}` });
-      setTimeout(nextStage, 2000);
+      later(nextStage, 2000);
     } else {
       toast.error('Mapping Error!', { description: `Index = Key % ${modulo}` });
       loseHeart();
@@ -50,15 +52,15 @@ export default function HashPuzzle({ data }: { data: PuzzleStage }) {
           <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 border-indigo-500/30 flex items-center justify-center bg-card shadow-inner">
             <span className="text-2xl sm:text-3xl font-black text-indigo-500">{keyToHash}</span>
           </div>
-          <span className="text-[9px] font-black text-muted uppercase">Input Key</span>
+          <span className="text-[9px] font-black text-muted-foreground uppercase">Input Key</span>
         </div>
 
-        <ArrowRight size={24} className="text-muted rotate-90 md:rotate-0" />
+        <ArrowRight size={24} className="text-muted-foreground rotate-90 md:rotate-0" />
 
         <div className="p-4 sm:p-6 bg-card border-2 border-border rounded-2xl shadow-lg flex items-center gap-4">
           <Hash size={32} className="text-indigo-500" />
           <div className="text-left">
-            <p className="text-[10px] text-muted font-mono font-bold">{keyToHash} MOD {modulo}</p>
+            <p className="text-[10px] text-muted-foreground font-mono font-bold">{keyToHash} MOD {modulo}</p>
             <p className="text-lg font-black">Process</p>
           </div>
         </div>
@@ -79,8 +81,8 @@ export default function HashPuzzle({ data }: { data: PuzzleStage }) {
                 : 'border-border bg-card hover:border-indigo-500'
             }`}
           >
-            <Archive className={isSuccess && i === data.targetValue ? 'text-emerald-500' : 'text-muted'} size={24} />
-            <span className="text-[9px] font-mono font-black text-muted mt-2">Idx {i}</span>
+            <Archive className={isSuccess && i === data.targetValue ? 'text-emerald-500' : 'text-muted-foreground'} size={24} />
+            <span className="text-[9px] font-mono font-black text-muted-foreground mt-2">Idx {i}</span>
           </motion.button>
         ))}
       </div>

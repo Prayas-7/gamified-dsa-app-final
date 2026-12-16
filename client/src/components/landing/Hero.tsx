@@ -5,7 +5,7 @@ import { ArrowRight } from 'lucide-react';
 
 export default function Hero() {
   return (
-    <section id="hero" className="relative pt-20 pb-20 md:pt-32 md:pb-32 overflow-hidden">
+    <section className="relative pt-20 pb-20 md:pt-32 md:pb-32 overflow-hidden">
       {/* Background Glow Effect - Indigo */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-150 h-100 bg-indigo-500/20 blur-[120px] rounded-full pointer-events-none" />
 

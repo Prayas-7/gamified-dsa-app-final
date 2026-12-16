@@ -36,7 +36,7 @@ export default function IntroView({ data }: { data: IntroStage }) {
                       <div className="w-14 h-14 border-2 border-indigo-500/30 bg-indigo-500/5 rounded-xl flex items-center justify-center">
                         <Box className="w-6 h-6 text-indigo-500/40" />
                       </div>
-                      <span className="text-[9px] font-mono text-muted">Idx {i}</span>
+                      <span className="text-[9px] font-mono text-muted-foreground">Idx {i}</span>
                     </div>
                   ))}
                 </div>

@@ -3,9 +3,11 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useLevelStore } from '../../store/levelStore';
+import { useSafeTimeout } from '../../lib/useSafeTimeout';
 import { LevelStage } from '../../types/game';
 import { toast } from 'sonner';
 import { RotateCcw } from 'lucide-react';
+import { isValidBfsStep } from '../../lib/bfs';
 
 interface GraphNode {
   id: string;
@@ -25,6 +27,7 @@ type GraphStage = LevelStage & {
 export default function GraphPuzzle({ data, onComplete }: { data: LevelStage; onComplete?: () => void }) {
   const { nextStage } = useLevelStore();
   const handleFinish = onComplete || nextStage;
+  const later = useSafeTimeout();
 
   const [visited, setVisited] = useState<string[]>([]);
   const [isSolved, setIsSolved] = useState(false);
@@ -38,16 +41,15 @@ export default function GraphPuzzle({ data, onComplete }: { data: LevelStage; on
   const handleNodeClick = (nodeId: string) => {
     if (isSolved || visited.includes(nodeId)) return;
 
-    const expected = targetState[visited.length];
-
-    if (nodeId === expected) {
+    // targetState[0] is the start node; any correct breadth-first order is accepted
+    if (isValidBfsStep(nodes, targetState[0], visited, nodeId)) {
       const updated = [...visited, nodeId];
       setVisited(updated);
 
       if (updated.length === targetState.length) {
         setIsSolved(true);
         toast.success('Traversal Complete!', { icon: '🏆' });
-        setTimeout(() => handleFinish?.(), 1200);
+        later(() => handleFinish?.(), 1200);
       }
     } else {
       toast.error('Wrong path!', { description: 'Follow the correct traversal order.' });

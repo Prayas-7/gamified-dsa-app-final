@@ -1,4 +1,4 @@
-import { LevelStage } from '../../types/game';
+import type { LevelStage } from '../../types/game';
 
 export const hashTableLevelData: LevelStage[] = [
   // STAGE 1: Concept

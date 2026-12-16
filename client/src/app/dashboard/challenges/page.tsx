@@ -86,14 +86,6 @@ export default function ChallengeSelector() {
                 <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-muted text-indigo-600 dark:text-foreground group-hover:bg-indigo-600 group-hover:text-white transition-all duration-300 shadow-inner">
                   {iconMap[topic.iconName]}
                 </div>
-                <div className="text-right">
-                    <span className="block text-[10px] font-black text-indigo-300 dark:text-muted-foreground uppercase tracking-[0.2em]">
-                      Pool Size
-                    </span>
-                    <span className="text-sm font-bold text-indigo-600 dark:text-foreground">
-                      5 Puzzles
-                    </span>
-                </div>
               </div>
 
               <h3 className="text-2xl font-black text-foreground mb-3">
