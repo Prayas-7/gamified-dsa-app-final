@@ -24,4 +24,4 @@ Bookmarks/revision, daily/weekly challenges, topic-wise percentages and weak-top
 - Practice needs a deployed Strapi (`EXPO_PUBLIC_STRAPI_URL`).
 - No Google sign-in on mobile (email/password only).
 - Release APK needs an https API URL; it is signed with Expo's default key.
-- The APK build workflow has not been run yet (see testing report).
+- The APK build was proven in CI (dry run); installing it on a device is still to be done (see testing report).
