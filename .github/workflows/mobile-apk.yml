@@ -26,6 +26,7 @@ jobs:
       EXPO_PUBLIC_STRAPI_URL: ${{ vars.MOBILE_STRAPI_URL }}
     steps:
       - name: Check the API URL is set
+        working-directory: .
         run: |
           if [ -z "$EXPO_PUBLIC_API_URL" ]; then
             echo "::error::Set the MOBILE_API_URL repository variable (Settings > Secrets and variables > Actions > Variables) or pass api_url."
