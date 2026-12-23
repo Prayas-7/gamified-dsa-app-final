@@ -8,6 +8,9 @@ on:
       api_url:
         description: "Public URL of the Express API (overrides the MOBILE_API_URL repository variable)"
         required: false
+  # Dry run: a PR that changes this workflow builds an APK with a placeholder API URL to prove the build works
+  pull_request:
+    paths: [".github/workflows/mobile-apk.yml"]
   push:
     tags: ["mobile-v*"]
 
@@ -19,7 +22,7 @@ jobs:
       run:
         working-directory: mobile
     env:
-      EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.MOBILE_API_URL }}
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.MOBILE_API_URL || (github.event_name == 'pull_request' && 'https://example.invalid') || '' }}
       EXPO_PUBLIC_STRAPI_URL: ${{ vars.MOBILE_STRAPI_URL }}
     steps:
       - name: Check the API URL is set
