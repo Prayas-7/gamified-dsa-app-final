@@ -38,8 +38,15 @@ const publicUser = (user) => ({
   completedLevels: canonicalList(user.completedLevels),
 });
 
+// Browsers get an httpOnly cookie. The native app cannot rely on a cookie jar, so when it
+// identifies itself (X-Client: mobile) it receives the token in the body and stores it in
+// secure storage. Browsers never get the token in the body, so page scripts still cannot read it.
 const sendTokenResponse = (user, statusCode, res) => {
   const token = generateToken(user._id);
+
+  if (res.req.get('x-client') === 'mobile') {
+    return res.status(statusCode).json({ success: true, token, ...publicUser(user) });
+  }
 
   res
     .status(statusCode)

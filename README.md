@@ -53,6 +53,10 @@ cd client && npm install && npm run dev      # http://localhost:3000
 
 The browser calls `/api/...` on the Next.js site, which forwards to `BACKEND_URL`. Leave `NEXT_PUBLIC_API_URL` unset.
 
+## Mobile app (Android)
+
+A native React Native / Expo app lives in [`/mobile`](mobile/README.md). It uses the same API and accounts as the website (XP is decided by the server). Setup, APK build and the dependency list are in [mobile/README.md](mobile/README.md); see also [docs/MOBILE_CHANGELOG.md](docs/MOBILE_CHANGELOG.md) and [docs/MOBILE_TESTING_REPORT.md](docs/MOBILE_TESTING_REPORT.md).
+
 ## Tests
 
 ```bash

@@ -1,0 +1,56 @@
+name: Build Android APK
+
+# Builds an installable APK on GitHub's own runners. No Expo account needed.
+# Run it from the Actions tab ("Run workflow"), or push a tag like mobile-v1.0.0.
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "Public URL of the Express API (overrides the MOBILE_API_URL repository variable)"
+        required: false
+  # Dry run: a PR that changes this workflow builds an APK with a placeholder API URL to prove the build works
+  pull_request:
+    paths: [".github/workflows/mobile-apk.yml"]
+  push:
+    tags: ["mobile-v*"]
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.MOBILE_API_URL || (github.event_name == 'pull_request' && 'https://example.invalid') || '' }}
+      EXPO_PUBLIC_STRAPI_URL: ${{ vars.MOBILE_STRAPI_URL }}
+    steps:
+      - name: Check the API URL is set
+        working-directory: .
+        run: |
+          if [ -z "$EXPO_PUBLIC_API_URL" ]; then
+            echo "::error::Set the MOBILE_API_URL repository variable (Settings > Secrets and variables > Actions > Variables) or pass api_url."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npx tsc --noEmit && npm test
+      - name: Generate the native Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Build the APK
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gamified-dsa-apk
+          path: mobile/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
