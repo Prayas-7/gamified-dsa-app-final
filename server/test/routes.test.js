@@ -59,10 +59,10 @@ before(async () => { server = app.listen(0); await new Promise((r) => server.onc
 after(() => server.close());
 
 const tokenFor = (id) => `token=${jwt.sign({ id }, process.env.JWT_SECRET)}`;
-const call = async (method, url, { body, cookie } = {}) => {
+const call = async (method, url, { body, cookie, headers = {} } = {}) => {
   const res = await fetch(base + url, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
+    headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}), ...headers },
     body: body ? JSON.stringify(body) : undefined,
   });
   return { status: res.status, headers: res.headers, json: await res.json().catch(() => ({})) };
@@ -225,6 +225,26 @@ describe('course order and request handling', () => {
       call('POST', '/api/auth/reset-password', { body: { email: s.email, otp, newPassword: 'brandnewpass' } })));
     assert.equal(results.filter((r) => r.status === 400).length, 5);
     assert.equal(users[0].otpAttempts, 5);
+  });
+});
+
+describe('mobile app login', () => {
+  test('X-Client: mobile gets the token in the body and no cookie', async () => {
+    await addUser();
+    const res = await call('POST', '/api/auth/login', { body: { email: 'student1@x.com', password: 'password1' }, headers: { 'X-Client': 'mobile' } });
+    assert.equal(res.status, 200);
+    assert.equal(typeof res.json.token, 'string');
+    assert.equal(res.headers.get('set-cookie'), null);
+    // and the Bearer token works on a protected route
+    const me = await call('GET', '/api/auth/me', { headers: { Authorization: `Bearer ${res.json.token}` } });
+    assert.equal(me.status, 200);
+    assert.equal(me.json.email, 'student1@x.com');
+  });
+  test('browsers never get the token in the body', async () => {
+    await addUser();
+    const res = await call('POST', '/api/auth/login', { body: { email: 'student1@x.com', password: 'password1' } });
+    assert.equal(res.json.token, undefined);
+    assert.match(res.headers.get('set-cookie'), /HttpOnly/i);
   });
 });
 

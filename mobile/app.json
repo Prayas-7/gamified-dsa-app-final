@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "Gamified DSA",
+    "slug": "gamified-dsa",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "gamifieddsa",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "splash": { "image": "./assets/splash.png", "resizeMode": "contain", "backgroundColor": "#09090b" },
+    "android": {
+      "package": "com.prayas7.gamifieddsa",
+      "versionCode": 1,
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#09090b" }
+    },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": ["expo-router", "expo-secure-store"],
+    "experiments": { "typedRoutes": true }
+  }
+}

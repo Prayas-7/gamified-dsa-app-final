@@ -40,3 +40,26 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm run lint
       - run: npm run build
+
+  mobile:
+    name: Mobile type-check, tests and Android bundle
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      # fails if mobile/src/shared has drifted from client/src (shared game content)
+      - run: npm run sync:check
+      - run: npx tsc --noEmit
+      - run: npm test
+      # proves the whole app compiles for Android (Hermes bytecode)
+      - run: npx expo export --platform android --output-dir /tmp/android-export
+        env:
+          EXPO_PUBLIC_API_URL: https://example.invalid
